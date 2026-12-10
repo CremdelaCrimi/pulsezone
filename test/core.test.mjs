@@ -4,7 +4,7 @@ import {
   SimulatedHeart, SimulatedPlayer, RemoteHeartSource, ZoneController, Phase, Zone,
   evaluateDifficulty, parseHeartRateMeasurement, wallPolygon, wallHitsHead, pickWallType, planOrb, swingMatches, heatLook,
   ACTIVITY_KEYS, chooseActivity, wallTypeFor, ChallengeBoost, boostDifficulty, HeartRateAttribution, musicTempo, mulberry32,
-  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
+  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
   GUARD_ZONES, GUARD_SEQ_GAP, guardZonesFor, guardCovers, kcalPerMinute,
   ropeTier, ROPE_TIER_MULT, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX,
   STATIONS, STATION_STOP, chopSwing, TREE_CHOP, SLALOM, slalomCount, barrageVolleys, BOMB_VOLLEY, kneeGrab, kneePulled, pressLoaded, pressDone, chopGrab, chopDone, tiptoeReached, tiptoeHeight,
@@ -346,7 +346,18 @@ console.log('\n== Adaptive challenge: activity mix, stuck boost, learning, music
   {
     check(availableCombos({ swing: false, low: false }).every((c) => c.steps.every(([, k]) => k === 'jab')) && availableCombos().length === COMBOS.length,
       'combos only use moves you have (no hooks without swings, no squats without squat punches)');
-    check(Math.abs(comboGap(120) - 0.5) < 1e-9 && Math.abs(comboGap(160) - 0.75) < 1e-9 && comboGap(90) > 0.6, 'combo punches one beat apart (two when the music is fast)');
+    check(Math.abs(comboGap(120) - 0.5) < 1e-9 && Math.abs(comboGap(160) - 0.75) < 1e-9 && comboGap(90) > 0.6, 'easy: combo punches one beat apart (two when the music is fast)');
+    check(Math.abs(comboGap(140, 1) - 60 / 140) < 1e-9 && Math.abs(comboGap(160, 1) - 0.375) < 1e-9 && comboGap(200, 1) >= 0.34 && Math.abs(comboGap(100, 1) - 0.36) < 1e-9,
+      'v64: hard + fast music keeps one punch a beat (it used to double the gap); never under 0.34 s, even when the music lags behind');
+    const ppmAt = (i) => { const t = 96 + 44 * i; return 60 / comboGap(t, i); };
+    check(ppmAt(1) > ppmAt(0.5) && ppmAt(0.5) > ppmAt(0), 'v64: punches come faster as intensity rises, all the way up');
+    check(comboPad(1) < comboPad(0) && comboPlan(10, 2, 0.5, comboPad(1)).start === 10 - comboPad(1), 'v64: less dead time between combos when it is hard');
+    for (const h of [1.45, 1.65, 1.85]) {
+      const ys = [0, 1, 2, 3].map((i) => punchY(h, 'jab', { i })).concat([punchY(h, 'hook'), punchY(h, 'upper'), punchY(h, 'plain', { spread: HARD.verticalSpread, u: 0 }), punchY(h, 'plain', { spread: HARD.verticalSpread, u: 1 })]);
+      const c = punchCentre(h);
+      check(Math.max(...ys) - Math.min(...ys) <= 0.2 + 1e-9 && ys.every((y) => Math.abs(y - c) <= 0.08 + 1e-9) && Math.abs(c - h * 0.785) < 1e-9,
+        `v64: punches sit on one upper-chest line for eye height ${h} m (${ys.map((y) => (h - y).toFixed(2)).join('/')} m below the eyes)`);
+    }
     check(comboChance(0.1) === 0 && comboChance(0.9) > comboChance(0.4), 'no combos when easy; more as intensity rises');
     const cp = comboPlan(10, 4, 0.5);
     check(cp.kind === 'solo' && cp.start === 9.5 && cp.end === 12, 'a combo gets the lane to itself');

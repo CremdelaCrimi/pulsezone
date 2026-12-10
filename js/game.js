@@ -9,7 +9,7 @@ import {
   HeartRateAttribution, PROFILES, profileOffset, wallDepth, barrageShape, barragePlan, bombHits, HEAVY_TARGETS, heavyPoints, sledTucked, tracePath, traceSeconds, tracePoints, sweepPath, sweepSeconds, SWEEP_HALF_GAP,
   TRACE_RADIUS, TRACE_DEPTH, onRope, LOW_WALLS, heartTrend, streakMilestone, ZONE_STREAK_STEP,
   summarizeWorkout, updateBests, MIN_RECORD_SECONDS, SLAM_BOX, SLAM_GAP, fistSlams, slamTogether,
-  SHIFT, shiftWanted, shiftOffsetAt, breathAt, sensorLooksFlat, SPOTLIGHT, SPOTLIGHT_NAMES, spotlightDue, pickSpotlight, availableCombos, comboGap, comboChance, comboPlan,
+  SHIFT, shiftWanted, shiftOffsetAt, breathAt, sensorLooksFlat, SPOTLIGHT, SPOTLIGHT_NAMES, spotlightDue, pickSpotlight, availableCombos, comboGap, comboPad, comboChance, comboPlan, punchY,
   STATIONS, STATION_STOP, STATION_WINDOW, HAMMER_GAP, kneeGrab, kneePulled, pressLoaded, pressDone, chopSwing, TREE_CHOP, SLALOM, slalomCount, BOMB_VOLLEY, barrageVolleys, tiptoeReached, tiptoeHeight,
   treeCut, pickTilt, TREE_TILTS, TREE_SIDE, armJack, jackHeight, jackBeat, JACKS,
   kettleSwing, numberSteps, pickNumberCombo, STANCE, PUNCH_NAMES,
@@ -17,19 +17,19 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v63';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v63';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v63';
-import { BossView } from './bossview.js?v63';
-import { WorldView } from './worlds.js?v63';
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v63';
+} from './core.js?v64';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v64';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v64';
+import { BossView } from './bossview.js?v64';
+import { WorldView } from './worlds.js?v64';
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v64';
 import { HostLink } from './link.js?v9';
-import { AudioEngine } from './audio.js?v63';
+import { AudioEngine } from './audio.js?v64';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v63';
-import { loadTuning, createDevPanel } from './dev.js?v63';
-import { KneeLab } from './kneelab.js?v63';
-import { MovePicker } from './movepicker.js?v63';
+import { OptionsPanel } from './options.js?v64';
+import { loadTuning, createDevPanel } from './dev.js?v64';
+import { KneeLab } from './kneelab.js?v64';
+import { MovePicker } from './movepicker.js?v64';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -829,7 +829,7 @@ function spawnOrb(head, standing, activity, opts = {}) {
   const y = opts.y ?? (activity === 'hammer' ? standing - 0.45 : activity === 'low'
     ? Math.max(0.55, standing - 0.95 + Math.random() * 0.15)   // knee-to-hip height: squat and punch
     : power ? chest + (Math.random() - 0.5) * 0.15
-      : Math.max(0.6, chest + (Math.random() * 1.4 - 1) * d.verticalSpread));
+      : Math.max(0.6, punchY(standing, 'plain', { spread: d.verticalSpread, u: Math.random() }))); // v64: one centre line
   const group = new THREE.Group();
   group.position.set(centerX + x + (opts.shift || 0), y, head.z - (opts.dist ?? SPAWN_DISTANCE) - (opts.behind || 0));
   const baseMat = power ? (hand === 'left' ? MAT.powerL : MAT.powerR) : MAT[hand];
@@ -2771,18 +2771,17 @@ function spawnCombo(head, standing, tpl) {
   if (tpl.nums && gameTime < comboReadyAt) return false; // settling into a new stance
   const speed = difficulty.orbSpeed;
   const tempo = audio.tempo || 120;
-  const gap = comboGap(tempo), beat = 60 / tempo;
+  const gap = comboGap(tempo, difficulty.intensity), beat = 60 / tempo; // v64: quicker as it gets harder
   let first = gameTime + (SPAWN_DISTANCE - 0.5) / speed;
   const phaseAt = beatPhase + (first - gameTime) / beat;
   const snap = ((1 - (phaseAt % 1)) % 1) * beat;  // wait for the next beat
   first += snap;
-  const plan = comboPlan(first, tpl.steps.length, gap);
+  const plan = comboPlan(first, tpl.steps.length, gap, comboPad(difficulty.intensity));
   if (!laneFree(lane, plan)) return false;
   lane.push(plan);
   const id = ++comboSeq;
   combos.set(id, { name: tpl.name, n: tpl.steps.length, hit: 0, failed: false });
   if (!tpl.nums) comboReadyAt = gameTime + COMBO_COOLDOWN + gap * tpl.steps.length;
-  const chest = standing - 0.35;
   // Numbered combos (v62) are steps for the stance you're in NOW (it can switch while one waits).
   const steps = tpl.nums ? numberSteps(tpl.nums, stance) : tpl.steps;
   const lead = stance === 'southpaw' ? 'right' : 'left';
@@ -2790,7 +2789,7 @@ function spawnCombo(head, standing, tpl) {
     const side = hand === 'left' ? -1 : 1;
     // Straights (1, 2) come down the middle: the jab just to your lead side, the cross almost dead centre.
     const x = tpl.nums && kind === 'jab' ? side * (hand === lead ? 0.1 : 0.05) : side * (kind === 'hook' ? 0.28 : kind === 'upper' && tpl.nums ? 0.12 : 0.17);
-    const y = kind === 'low' ? Math.max(0.55, standing - 0.85) : kind === 'upper' ? chest - 0.08 : chest + (i % 2 ? 0.05 : -0.02);
+    const y = kind === 'low' ? Math.max(0.55, standing - 0.85) : punchY(standing, kind, { i }); // v64: one centre line
     const swing = kind === 'hook' ? (hand === 'left' ? 'right' : 'left') : kind === 'upper' ? 'up' : null;
     const activity = kind === 'low' ? 'low' : swing ? 'swing' : 'jab';
     const orb = spawnOrb(head, standing, activity, { x, y, hand, swing, behind: (snap + gap * i) * speed, combo: id });

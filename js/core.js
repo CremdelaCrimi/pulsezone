@@ -463,11 +463,11 @@ export class ZoneController {
 // ---------------------------------------------------------------- difficulty
 
 export const EASY = Object.freeze({
-  spawnInterval: 2.2, orbSpeed: 1.6, horizontalSpread: 0.2, verticalSpread: 0.1,
+  spawnInterval: 1.9, orbSpeed: 1.6, horizontalSpread: 0.2, verticalSpread: 0.06, // v64: 2.2 -> 1.9 s (punches were too slow)
   obstacleChance: 0, heavyOrbChance: 0, minPunchSpeed: 0.6, directionalChance: 0, crossBodyChance: 0,
 });
 export const HARD = Object.freeze({
-  spawnInterval: 0.45, orbSpeed: 4.5, horizontalSpread: 0.36, verticalSpread: 0.42, // narrower again in v56 (Gio: "a little all over the place")
+  spawnInterval: 0.45, orbSpeed: 4.5, horizontalSpread: 0.36, verticalSpread: 0.08, // v64: 0.42 -> 0.08 (Gio: punches closer to the centre of your body, not too high or low)
   obstacleChance: 0.32, heavyOrbChance: 0, minPunchSpeed: 1.6, directionalChance: 0.4, crossBodyChance: 0.25,
 });
 
@@ -923,15 +923,46 @@ export const COMBOS = Object.freeze([
 export function availableCombos({ swing = true, low = true } = {}) {
   return COMBOS.filter((c) => c.steps.every(([, k]) => (k === 'hook' || k === 'upper' ? swing : k === 'low' ? low : true)));
 }
-/** Seconds between combo punches: one beat, or two when the music is fast (never under 0.45 s). */
-export function comboGap(tempo) {
+/**
+ * Punch pace (v64; Gio: "the base of these hits might be too slow"). A lab study of trained boxers
+ * (UNM, straight punches at 60-120 a minute) found heart rate and oxygen use climb with punch rate.
+ * Before v64 fast music DOUBLED the gap, so the hardest minutes threw the fewest punches (~62/min).
+ * Now the gap within a combo eases from ~0.6 s (easy) to ~0.36 s (hard), snapped to the beat, half
+ * beat or two beats, whichever is nearest (within 30%; otherwise the plain gap, never under 0.34 s); the lane pad between combos tightens from 0.5 to 0.3 s.
+ */
+export const PUNCH_PACE = Object.freeze({ easyGap: 0.6, hardGap: 0.36, minGap: 0.34, snap: 0.3, easyPad: 0.5, hardPad: 0.3 });
+/** Seconds between combo punches at this tempo and intensity (on the beat, half beat or two beats). */
+export function comboGap(tempo, intensity = 0) {
   const beat = 60 / Math.max(60, tempo || 120);
-  return beat < 0.45 ? beat * 2 : beat;
+  const want = lerp(PUNCH_PACE.easyGap, PUNCH_PACE.hardGap, clamp01(intensity));
+  const opts = [beat, beat / 2, beat * 2].filter((g) => g >= PUNCH_PACE.minGap);
+  const best = opts.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), Infinity);
+  return Math.abs(best - want) <= PUNCH_PACE.snap * want ? best : want; // off the beat rather than far too fast or slow
 }
+/**
+ * Punch height (v64; Gio: "make the standard punches closer to the center of the person rather than
+ * too high or low"). Every standard punch (jab, cross, hook, uppercut, plain orb) now sits on one line
+ * at upper-chest height: 21% of your standing eye height below your eyes (about 35 cm for a 1.65 m eye
+ * height), scaled to your size. Straights stay within 2 cm of it, uppercuts 5 cm under (you drive up
+ * into them), plain orbs within the (now small) vertical spread. Before v64 they ranged from your face
+ * to your belly.
+ */
+export const PUNCH_ZONE = Object.freeze({ drop: 0.215, step: 0.02, upper: 0.05 });
+/** Centre-line height for standard punches, from standing eye height (metres). */
+export const punchCentre = (standing) => standing - PUNCH_ZONE.drop * standing;
+/** Height of a punch orb: `kind` jab / hook / upper / plain, `i` its place in a combo, `u` 0..1 random for plain orbs. */
+export function punchY(standing, kind = 'jab', { i = 0, spread = 0.06, u = 0.5 } = {}) {
+  const c = punchCentre(standing);
+  if (kind === 'upper') return c - PUNCH_ZONE.upper;
+  if (kind === 'plain') return c + (2 * u - 1) * spread;
+  return c + (i % 2 ? PUNCH_ZONE.step : -PUNCH_ZONE.step) * (kind === 'hook' ? 0 : 1);
+}
+/** Clear time before and after a combo in the lane: shorter when it's hard, so combos flow. */
+export const comboPad = (intensity = 0) => lerp(PUNCH_PACE.easyPad, PUNCH_PACE.hardPad, clamp01(intensity));
 /** Chance that a plain punch becomes a combo: none when it's easy, more as intensity rises. */
 export const comboChance = (intensity) => (intensity < 0.25 ? 0 : 0.25 + 0.35 * clamp01(intensity));
 /** Lane slot for a combo whose first punch arrives at `first` (gameTime) with `n` punches `gap` apart. */
-export const comboPlan = (first, n, gap) => ({ kind: 'solo', start: first - 0.5, end: first + gap * (n - 1) + 0.5 });
+export const comboPlan = (first, n, gap, pad = 0.5) => ({ kind: 'solo', start: first - pad, end: first + gap * (n - 1) + pad });
 
 /**
  * Spotlight rounds: every 4 minutes of training (first at 3:00) one move is featured for 60 s

@@ -111,3 +111,21 @@ It is committed locally only, not pushed yet.
   tilts with the arrow. An 8-minute workout ran to the end board with the On-pace line. No errors apart from PeerJS.
 - Not checked: anything in the headset. The emulator can't move hands, so cuts and jacks are tested only in Node. The pace
   offsets (+10 / +18 / -12) are the proposal's numbers, untried on a real heart.
+
+## v64 (2026-12-10): punches centred and quicker
+
+Gio: "make the standard punches closer to the center of the person rather than too high or low" and
+"the base of these hits might be too slow".
+
+- **One punch line.** `punchCentre(standing)` = 21.5% of standing eye height below the eyes (about
+  35 cm at 1.65 m), scaled to the player. Jabs/crosses sit 2 cm either side of it, hooks on it,
+  uppercuts 5 cm under. Plain orbs use a vertical spread of 0.06-0.08 m (was 0.1-0.42, skewed low:
+  face to belly). Emulator: jabs 32/36 cm, hooks 34 cm, uppercuts 39 cm below the eyes.
+- **Pace.** UNM lab study (trained boxers, straight punches at 60-120 a minute): heart rate and
+  oxygen use climb with punch rate. Before v64 fast music doubled the combo gap, so the hardest
+  minutes threw the fewest punches (model: 68/min easy, 92 mid, 62 at full intensity). Now
+  `comboGap(tempo, intensity)` aims for 0.6 s easy -> 0.36 s hard, snapped to the beat / half beat /
+  two beats when within 30%, never under 0.34 s; `comboPad` trims dead time between combos
+  0.5 -> 0.3 s; EASY spawnInterval 2.2 -> 1.9 s. Model: 69 / 77 / 91 / 102 / 110 punches a minute
+  from easy to full (punch-only; other moves dilute it).
+- Cache tags `?v64`.
