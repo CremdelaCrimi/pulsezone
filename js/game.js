@@ -17,19 +17,19 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v66';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v66';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v66';
-import { BossView } from './bossview.js?v66';
-import { WorldView } from './worlds.js?v66';
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v66';
+} from './core.js?v67';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v67';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v67';
+import { BossView } from './bossview.js?v67';
+import { WorldView } from './worlds.js?v67';
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v67';
 import { HostLink } from './link.js?v9';
-import { AudioEngine } from './audio.js?v66';
+import { AudioEngine } from './audio.js?v67';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v66';
-import { loadTuning, createDevPanel } from './dev.js?v66';
-import { KneeLab } from './kneelab.js?v66';
-import { MovePicker } from './movepicker.js?v66';
+import { OptionsPanel } from './options.js?v67';
+import { loadTuning, createDevPanel } from './dev.js?v67';
+import { KneeLab } from './kneelab.js?v67';
+import { MovePicker } from './movepicker.js?v67';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -464,7 +464,7 @@ function startWorkout() {
   stance = 'orthodox'; stanceNext = null; lastNumbers = ''; stanceFeet.visible = false;
   paceIdx = -1; paceNextIdx = -1;
   Object.assign(tstat, { slams: 0, slamHits: 0, aboveSec: 0, flatSec: 0, notes: [], landings: [] }); pendingNote = '';
-  punchTimes = []; powerExplained = false; chain.n = 0; chain.lit = false; chain.best = 0;
+  punchTimes = []; powerExplained = false; lessonAt = -99; chain.n = 0; chain.lit = false; chain.best = 0;
   zoneStreak = 0; longestStreak = 0; streakFlash = 0; trend = trendShown = projSmooth = null; trendFor = 0;
   summaryBoard.visible = false; lastSummary = null;
   clearObstacles();
@@ -884,6 +884,7 @@ function spawnOrb(head, standing, activity, opts = {}) {
     immuneUntil: 0, flashUntil: 0, passZ: head.z + 0.6, dying: 0, combo: opts.combo || 0,
   };
   orbs.push(orb);
+  if (!opts.combo && !opts.counter) orbLesson(activity === 'swing' ? (swing === 'up' ? 'upper' : 'hook') : activity);
   return orb;
 }
 
@@ -2801,6 +2802,26 @@ function teach(kind) {
   seen[kind] = (seen[kind] || 0) + 1;
   try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* ignore */ }
   return true;
+}
+/**
+ * v67 (Gio: "make it easier to understand what to do"): the first TEACH_TIMES times you ever meet
+ * each kind of special orb, the board says what to do and the coach says it too. At most one
+ * lesson every 6 s, so a burst of new things never stacks up. Combo orbs are skipped (their tags
+ * already name the punch).
+ */
+const ORB_LESSONS = {
+  hammer: ['HAMMER FISTS: bring your fist DOWN onto the pad', 'Drum pads. Hammer your fist down onto them.'],
+  pair: ['SQUAT, punch the low orb, then STAND and punch the high one', 'Squat and punch low, then stand up and punch high.'],
+  hook: ['HOOK: swing round from the side, follow the arrow', 'Hook. Swing round from the side, like the arrow.'],
+  upper: ['UPPERCUT: punch UP from below, follow the arrow', 'Uppercut. Punch up from below.'],
+};
+let lessonAt = -99;
+function orbLesson(key) {
+  const L = ORB_LESSONS[key];
+  if (!L || gameTime - lessonAt < 6 || !teach(`lesson.${key}`)) return;
+  lessonAt = gameTime;
+  say(L[0], 2); coach.say(L[1], 2);
+  logEvent('lesson', { what: key });
 }
 const ghostMat = (hand) => new THREE.MeshBasicMaterial({ color: HAND_COLOR[hand], transparent: true, opacity: 0.45, depthWrite: false });
 const ghostFists = { left: new THREE.Mesh(ghostGeo, ghostMat('left')), right: new THREE.Mesh(ghostGeo, ghostMat('right')) };

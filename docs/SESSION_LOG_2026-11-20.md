@@ -175,3 +175,12 @@ with no console errors and summary punches 130 / 19 a minute / best minute 39 (a
   "(NEW BEST!)" or your best. Saved bests from before v65 just set the bar on the next workout.
 - **Arm-jack arrows hide after 2 reps** (Morty: they covered the scoreboard on desktop).
 Checks: 9 suites pass, emulator shows the tag and low orbs at 0.89 m, no console errors.
+
+## v67 (2026-12-10)
+
+- **First-time lessons for special orbs** (follow-up to Gio's "easier to understand what to do"):
+  hammer pads, squat-then-punch pairs, hooks and uppercuts now get a board line + coach voice the
+  first 2 times ever (same `teach()` memory as guard / rope / slam, keys `lesson.<kind>`), at most
+  one lesson per 6 s; combo orbs skipped (their tags name the punch). Lone squat orbs already
+  arrive as pairs (v56), so they are taught through the pair lesson.
+Checks: 9 suites pass; emulator with a cleared memory taught hammer, hook and pair; no errors.
