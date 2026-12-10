@@ -1,8 +1,8 @@
 // Phone bridge: Charge 6 (Web Bluetooth, via the Bluefy browser on iPhone) -> game on the Quest.
-import { parseHeartRateMeasurement } from './core.js?v67';
+import { parseHeartRateMeasurement } from './core.js?v68';
 import { BridgeLink, normalizeCode, codeFromInput } from './link.js?v9';
-import { workoutToTcx, latestRecord } from './tcx.js?v67';
-import { cardBlobSync } from './card.js?v67';
+import { workoutToTcx, latestRecord } from './tcx.js?v68';
+import { cardBlobSync } from './card.js?v68';
 
 const $ = (id) => document.getElementById(id);
 const ui = {

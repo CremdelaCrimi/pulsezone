@@ -184,3 +184,17 @@ Checks: 9 suites pass, emulator shows the tag and low orbs at 0.89 m, no console
   one lesson per 6 s; combo orbs skipped (their tags name the punch). Lone squat orbs already
   arrive as pairs (v56), so they are taught through the pair lesson.
 Checks: 9 suites pass; emulator with a cleared memory taught hammer, hook and pair; no errors.
+
+## v68 (2026-12-10): a livelier background
+
+Gio: "do you want to make the background more fun?" New `js/ambience.js`, same rules as worlds.js
+(dim + additive so orbs stay brightest, one draw call, nothing within 12 degrees of dead ahead):
+- **World particles**: drifting blue motes (Grid), blinking fireflies (Harbour), rising embers
+  (Reactor Yard), snowfall (Snowfield), floating sky lanterns (Dojo). They pulse on the music's beat
+  and glow 50% brighter in your zone. Switch with the day's world.
+- **Fireworks**: bursts 36-44 m out, 20-48 degrees off to the sides, about 11-17 m up. On zone-streak
+  milestones (more for longer streaks), each new pace block (in the pace's colour, 3 for All out),
+  the Guardian down (6) and the finish (5).
+- Test hooks: `pz.world('snow')`, `pz.cheer(4)`.
+Checks: 9 suites pass, emulator shows snow / lanterns / fireflies / fireworks, no console errors.
+Headset frame rate not measured yet (the particle update is ~480 points of CPU work a frame).

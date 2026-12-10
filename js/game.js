@@ -17,19 +17,20 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v67';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v67';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v67';
-import { BossView } from './bossview.js?v67';
-import { WorldView } from './worlds.js?v67';
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v67';
+} from './core.js?v68';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v68';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v68';
+import { BossView } from './bossview.js?v68';
+import { WorldView } from './worlds.js?v68';
+import { Ambience } from './ambience.js?v68'; // v68: particles + fireworks
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v68';
 import { HostLink } from './link.js?v9';
-import { AudioEngine } from './audio.js?v67';
+import { AudioEngine } from './audio.js?v68';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v67';
-import { loadTuning, createDevPanel } from './dev.js?v67';
-import { KneeLab } from './kneelab.js?v67';
-import { MovePicker } from './movepicker.js?v67';
+import { OptionsPanel } from './options.js?v68';
+import { loadTuning, createDevPanel } from './dev.js?v68';
+import { KneeLab } from './kneelab.js?v68';
+import { MovePicker } from './movepicker.js?v68';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -209,6 +210,7 @@ for (let i = 0; i < 14; i++) {
 // Worlds (v58; both research lists: "worlds that change by day"): each named workout has its own
 // palette and a little horizon scenery. 'grid' is the look the game has always had.
 const world = new WorldView(scene, { floorMat: floor.material, railMat, stripeMat, sun });
+const ambience = new Ambience(scene); ambience.set('grid');
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -455,7 +457,7 @@ function startWorkout() {
   acts = settings.moves.acts ? actPlan(workoutMinutes * 60) : []; actIdx = -1;
   ghost = loadGhosts()[workoutShape] || null; ghostSayAt = 0; // your last real run of this shape, to race
   boss = null; bossView.hide(true); repQuality = 1; bossRetreatSayAt = 0;
-  world.set(today?.world || 'grid'); applyMusic();
+  world.set(today?.world || 'grid'); ambience.set(today?.world || 'grid'); applyMusic();
   tierLog.length = 0; formSaidAt = -99;
   lastPhase = null; statusSince = 0; voicedStatus = null; coolDownAt = null; recoveryVoiced = false; last30Voiced = false; // (v57 never reset these: the last-30 and recovery lines only spoke in the first workout)
   progressBoard.visible = false;
@@ -2816,6 +2818,7 @@ const ORB_LESSONS = {
   upper: ['UPPERCUT: punch UP from below, follow the arrow', 'Uppercut. Punch up from below.'],
 };
 let lessonAt = -99;
+const P_BURST = { base: 0x4fe0ff, push: 0xffa53d, allout: 0xff3b4f, recover: 0x8f7dff }; // v68: a new pace block's fireworks
 function orbLesson(key) {
   const L = ORB_LESSONS[key];
   if (!L || gameTime - lessonAt < 6 || !teach(`lesson.${key}`)) return;
@@ -3142,7 +3145,7 @@ function bossStruck(r, kind) {
   }
   if (r.defeated) {
     score.score += BOSS_POINTS;
-    say(`GUARDIAN DOWN!  +${BOSS_POINTS}`, 1); coach.line('bossDefeated', 1);
+    say(`GUARDIAN DOWN!  +${BOSS_POINTS}`, 1); coach.line('bossDefeated', 1); ambience.cheer(6); // v68
     audio.sfx('streak', { level: 8 }); pulseBoth(1, 260);
     logEvent('boss', { stage: 'defeated' });
     bossLeaveAt = gameTime + 6; // let its finale play, then it's gone
@@ -3763,6 +3766,7 @@ function updatePace() {
   say(`${P.name} for ${paceMins(b)} - heart rate ${band}`, 1);
   audio.sfx(b.pace === 'allout' ? 'burst' : 'streak', { level: b.pace === 'allout' ? 4 : 2 });
   logEvent('pace', { pace: b.pace, n: i + 1, of: plan.length, secs: Math.round(b.end - b.start), first: first || undefined });
+  if (!first) ambience.cheer(b.pace === 'allout' ? 3 : 1, P_BURST[b.pace]); // v68
   if (b.pace === 'allout' && !pendingBurst && !burstActive() && !stations.length) { // the all-out circuit
     const en = enabledActivities(true);
     const go = en.press ? 'press' : en.ropes ? 'ropes' : en.bag ? 'bag' : null;
@@ -3798,6 +3802,7 @@ function updateStreak(gdt) {
   reactor.charge = Math.min(0.999, reactor.charge + 0.04);
   say(`ZONE STREAK ${mmss(m * ZONE_STREAK_STEP)}!  +${bonus}`);
   audio.sfx('streak', { level: m });
+  ambience.cheer(Math.min(1 + Math.floor(m / 2), 4)); // v68: fireworks, more for longer streaks
   streakFlash = 1;
   pulseBoth(0.3, 60);
 }
@@ -4734,7 +4739,7 @@ function frame(time) {
   if (controller.phase === Phase.CoolDown && coolDownAt != null && gameTime - coolDownAt > 45 && !recoveryVoiced) { recoveryVoiced = true; coach.line('recovery', 2); }
   if (controller.phase === Phase.Training && !last30Voiced && controller.phaseDuration - controller.phaseElapsedSeconds <= 30 && controller.phaseDuration - controller.phaseElapsedSeconds > 20) { last30Voiced = true; coach.line('last30', 2); }
   lastStatus = controller.status;
-  if (controller.phase === Phase.Finished && !finishedPlayed) { finishedPlayed = true; audio.sfx('finish'); coach.line('finish', 1); saveSession(); finishWorkout(); }
+  if (controller.phase === Phase.Finished && !finishedPlayed) { finishedPlayed = true; audio.sfx('finish'); ambience.cheer(5); coach.line('finish', 1); saveSession(); finishWorkout(); }
   audio.update({
     intensity: controller.intensity, status: controller.status, bpm: src.hasReading ? src.currentBpm : 0,
     phase: controller.phase, paused, target: controller.s.targetBpm,
@@ -4912,6 +4917,7 @@ function frame(time) {
   updateZoneWorld(rawDt, inZoneNow, paused, head);
   updateReactor(gdt, rawDt, controller.phase === Phase.Finished ? 'NoSignal' : controller.status, !paused && controller.phase !== Phase.Finished && controller.phase !== Phase.WarmUp);
   world.update(rawDt);
+  ambience.update(gameTime, rawDt, beatPhase, zoneAmt, { x: centerX, z: head.z }); // v68
   // The act's tint over the world's own sky (in the classic grid world the act tint is the whole sky, as before).
   // v65: with pace blocks the sky and rails take the block's colour instead (from halfway through the heads-up).
   const look = controller.phase === Phase.Training ? paceLookAt(controller.pacePlan, controller.phaseElapsedSeconds) : null;
@@ -5077,6 +5083,9 @@ window.pz = {
   },
   /** Test helper: press a board Test button (e.g. 'pace', 'twist', 'charge'). */
   test(key) { testMove(key); return this.state; },
+  /** v68 test helpers: jump to a world's look, set off fireworks. */
+  world(key) { world.set(key, true); ambience.set(key); return world.key; },
+  cheer(n = 3) { ambience.cheer(n); },
   /** Test helper: force the next thing the game sends (e.g. 'bag', 'ropes', 'pair', 'power'). */
   force(activity) {
     clearObstacles();
