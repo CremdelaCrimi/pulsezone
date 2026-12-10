@@ -4,7 +4,7 @@ import {
   SimulatedHeart, SimulatedPlayer, RemoteHeartSource, ZoneController, Phase, Zone,
   evaluateDifficulty, parseHeartRateMeasurement, wallPolygon, wallHitsHead, pickWallType, planOrb, swingMatches, heatLook,
   ACTIVITY_KEYS, chooseActivity, wallTypeFor, ChallengeBoost, boostDifficulty, HeartRateAttribution, musicTempo, mulberry32,
-  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
+  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, paceMusic, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
   GUARD_ZONES, GUARD_SEQ_GAP, guardZonesFor, guardCovers, kcalPerMinute,
   ropeTier, ROPE_TIER_MULT, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX,
   STATIONS, STATION_STOP, chopSwing, TREE_CHOP, SLALOM, slalomCount, barrageVolleys, BOMB_VOLLEY, kneeGrab, kneePulled, pressLoaded, pressDone, chopGrab, chopDone, tiptoeReached, tiptoeHeight,
@@ -380,6 +380,8 @@ console.log('\n== Adaptive challenge: activity mix, stuck boost, learning, music
     check(lit === 1 && n === HEAVY_CHAIN.start && keep.lit && !keep.lights, 'v65: 5 heavy punches in a row light the chain once; it stays lit');
     check(brk.n === 0 && brk.broke && !quiet.broke && heavyChain(6, 'miss').broke, 'v65: a solid hit, a tap or a miss breaks it (only announced if it was lit)');
     const plan = [{ start: 0, end: 100, pace: 'base' }, { start: 100, end: 200, pace: 'push' }];
+    check(paceMusic('push', 'harbour') === 'furnace' && paceMusic('allout') === 'storm' && paceMusic('recover') === 'harbour' && paceMusic('base', 'harbour') === 'night' && paceMusic('base', 'night') === 'night' && paceMusic(null, 'storm') === 'storm',
+      'v65: music follows the pace in By-workout style; Base keeps the day set unless a pace already uses it');
     check(paceLookAt(plan, 50) === 'base' && paceLookAt(plan, 100 - PACE_SKY_LEAD + 1) === 'push' && paceLookAt(null, 5) === null, 'v65: the sky turns to the next pace halfway through the heads-up');
   }
 

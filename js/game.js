@@ -13,7 +13,7 @@ import {
   STATIONS, STATION_STOP, STATION_WINDOW, HAMMER_GAP, kneeGrab, kneePulled, pressLoaded, pressDone, chopSwing, TREE_CHOP, SLALOM, slalomCount, BOMB_VOLLEY, barrageVolleys, tiptoeReached, tiptoeHeight,
   treeCut, pickTilt, coreTwist, twistBeat, TWIST, TREE_TILTS, TREE_SIDE, armJack, jackHeight, jackBeat, JACKS,
   kettleSwing, numberSteps, pickNumberCombo, STANCE, PUNCH_NAMES,
-  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, paceLookAt, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
+  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, paceLookAt, paceMusic, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
@@ -234,8 +234,11 @@ fetch(SONG.url, { method: 'HEAD' }).then((r) => {
  * Music style: 'song' = the recorded track, 'synth' = the live synth, 'daily' (v58) = the live synth
  * playing today's own set, so Tuesday doesn't sound like Thursday.
  */
+let musicWanted = '';
 function applyMusic() {
-  audio.setMusicSet(settings.musicStyle === 'daily' ? (today?.music || 'night') : 'night');
+  // v65: with pace blocks in the 'By workout' style, the set follows the block (see updatePaceMusic).
+  musicWanted = settings.musicStyle === 'daily' ? (today?.music || 'night') : 'night';
+  audio.setMusicSet(musicWanted);
   audio.setMusicMode(songAvailable && settings.musicStyle === 'song' ? 'song' : 'synth');
 }
 let coachWired = false;
@@ -525,6 +528,15 @@ function addNote(label) {
 function testMove(key) {
   if (controller.phase === Phase.Finished) startWorkout();
   if (key === 'shift') { forceShiftNext = true; say('Test: side shift coming', 2); return; }
+  if (key === 'pace') { // v65 (Morty: blocks untestable in a short run): jump to 32 s before the next pace block
+    const c = controller, plan = c.phase === Phase.Training ? c.pacePlan : null;
+    if (!plan) { say(c.s.blocks ? 'Pace blocks run in training, in workouts of 8 minutes or more' : 'Pace blocks are off (Blocks on the board)', 2); return; }
+    const i = paceAt(plan, c.phaseElapsedSeconds + PACE_LEAD), nx = plan.find((b, j) => j > i && b.pace !== plan[i].pace);
+    if (!nx) { say('Test: this is the last pace block', 2); return; }
+    c.phaseElapsedSeconds = Math.max(c.phaseElapsedSeconds, nx.start - PACE_LEAD - 2);
+    say(`Test: ${PACES[nx.pace].name} block next`, 2); logEvent('test', { what: 'pace', to: nx.pace });
+    return;
+  }
   if (key === 'charge') {
     if (controller.phase !== Phase.Training) { say('Charge & coast runs in training (after the warm-up)', 2); return; }
     if (charge) { say('Already charging or coasting', 2); return; }
@@ -1642,7 +1654,10 @@ function updateReactor(dt, rawDt, status, running) {
   r.core.rotation.y += rawDt * (r.state === 'zone' ? 2.2 : r.state === 'overheat' ? 4 : 0.4);
   r.cage.rotation.y -= rawDt * 0.5; r.cage.rotation.x += rawDt * 0.2;
   // Above the zone: the cage breathes (4 s in, 6 s out) and the scoreboard leads your breathing.
-  const pace = running && r.state === 'overheat' && controller.phase === Phase.Training;
+  // v65: also for the first 40 s of a RECOVER block, with slow arm sweeps (active recovery, Morty's idea).
+  const pb = running && controller.phase === Phase.Training ? paceNow() : null;
+  breathRecover = !!pb && pb.pace === 'recover' && controller.phaseElapsedSeconds - pb.start < 40;
+  const pace = running && controller.phase === Phase.Training && (r.state === 'overheat' || breathRecover);
   if (pace) { if (breathFrom == null) breathFrom = gameTime; } else breathFrom = null;
   const b = pace ? breathAt(gameTime - breathFrom) : null;
   breathCue = b ? b.phase : null;
@@ -1676,7 +1691,7 @@ function updateReactor(dt, rawDt, status, running) {
 let zoneAmt = 0;        // 0..1, eases in when you're in the zone
 let beatPhase = 0;      // music beats, for pulsing things to the tempo
 let hitFlash = 0;       // red flash when a guard shot gets through
-let breathFrom = null, breathCue = null; // paced breathing while above the zone
+let breathFrom = null, breathCue = null, breathRecover = false; // paced breathing while above the zone
 let zoneStreak = 0;     // seconds in the zone without dropping out (training only)
 let longestStreak = 0;
 let punchTimes = []; // v65: training seconds of each landed punch (punch rate on the end board)
@@ -3697,6 +3712,7 @@ function updatePace() {
     const b = plan[j], P = PACES[b.pace];
     const tgt = Math.round(c.s.targetBpm + P.off);
     say(`${P.name} IN 30 s - ${b.pace === 'recover' ? 'ease off' : b.pace === 'base' ? 'settle in' : 'pick it up'} now (target ${b.pace === 'allout' ? `${tgt}+` : tgt})`, 2);
+    coach.say(`${P.name.toLowerCase()} in thirty seconds. ${b.pace === 'recover' ? 'Start easing off.' : b.pace === 'base' ? 'Settle in.' : b.pace === 'allout' ? 'Get ready to empty the tank.' : 'Pick it up now.'}`, 2); // v65: spoken too
     audio.sfx('alert');
     logEvent('paceNext', { pace: b.pace, in: PACE_LEAD });
   }
@@ -3715,6 +3731,13 @@ function updatePace() {
     if (go) trySpawn(go);
   }
   hudKey = '';
+}
+/** v65: in the 'By workout' music style, the synth set changes with the pace look (with the sky). */
+function updatePaceMusic() {
+  if (settings.musicStyle !== 'daily') return;
+  const c = controller, look = c.phase === Phase.Training ? paceLookAt(c.pacePlan, c.phaseElapsedSeconds) : null;
+  const want = paceMusic(look, today?.music || 'night');
+  if (want !== musicWanted) { musicWanted = want; audio.setMusicSet(want); }
 }
 /** End-board line: on-pace time at each pace in today's plan. */
 function paceEndLine() {
@@ -3769,7 +3792,7 @@ function drawHud(xr) {
   const boostPct = Math.round(boost.value * 100);
   const key = [bpmText, c.status, c.phase, Math.floor(remaining), Math.round(c.intensity * 100), score.score, score.combo,
     fresh ? lastEvent : '', statusLine, sourceKind, phoneFallback, workloadMode, link.code, xr, Math.round(c.currentSetpoint), c.s.targetBpm,
-    Math.round(boostPct / 5), options.open, trendShown, settings.diag && `${lastPick}|${lastReason}|${projSmooth == null ? '' : Math.round(projSmooth)}`, Math.floor(zoneStreak), !!breathCue, spotlight && spotlight.key,
+    Math.round(boostPct / 5), options.open, trendShown, settings.diag && `${lastPick}|${lastReason}|${projSmooth == null ? '' : Math.round(projSmooth)}`, Math.floor(zoneStreak), breathCue, breathRecover, spotlight && spotlight.key,
     spotlight && Math.ceil(spotlight.until - c.phaseElapsedSeconds), chargeLine(), actIdx, workoutShape, verdictShow && gameTime < verdictShow.until ? verdictShow.text : '', compact,
     today && today.id, workoutMinutes].join('|');
   if (key === hudKey) return;
@@ -3860,7 +3883,8 @@ function drawHud(xr) {
   }
   if (breathCue && c.phase !== Phase.Finished) { // its own line, so hit call-outs don't hide it
     g.fillStyle = '#7fd8ff'; g.font = '600 34px system-ui, sans-serif';
-    g.fillText('Breathe with the reactor: 4 in, 6 out', W / 2, 455);
+    g.fillText(breathRecover ? (breathCue === 'in' ? 'BREATHE IN - sweep both arms up slowly' : 'BREATHE OUT - lower them, shoulders loose')
+      : 'Breathe with the reactor: 4 in, 6 out', W / 2, 455, W - 60);
   }
   if (statusLine && !(compact && !phoneFallback && src.hasReading && src.secondsSinceLastReading < 5)) { // compact: only when something's wrong
     const ok = !phoneFallback && src.hasReading && src.secondsSinceLastReading < 5;
@@ -3972,7 +3996,7 @@ const options = new OptionsPanel({
       case 'note-slam': case 'note-guard': case 'note-fast': case 'note-great': addNote(NOTE_LABEL[id]); options.toggle(false); break;
       case 'test-guard': case 'test-sweep': case 'test-combo': case 'test-shift': case 'test-hammer':
       case 'test-heavy': case 'test-sled': case 'test-barrage': case 'test-bag': case 'test-ropes': case 'test-wall':
-      case 'test-knee': case 'test-press': case 'test-chop': case 'test-tiptoe': case 'test-kettle': case 'test-twist': case 'test-charge': case 'test-boss': testMove(id.slice(5)); options.toggle(false); break;
+      case 'test-knee': case 'test-press': case 'test-chop': case 'test-tiptoe': case 'test-kettle': case 'test-twist': case 'test-pace': case 'test-charge': case 'test-boss': testMove(id.slice(5)); options.toggle(false); break;
       case 'end': endPressed(); options.toggle(false); break;
       case 'save': saveWorkoutData(); break;
       case 'close': options.toggle(false); break;
@@ -4631,6 +4655,7 @@ function frame(time) {
     updateStreak(gdt);
     updateWaves();
     updatePace();
+    updatePaceMusic();
     updateSpotlight();
     updateStance(head);
     updateActs();
@@ -5012,6 +5037,8 @@ window.pz = {
     };
     return tryHit(orb, fake);
   },
+  /** Test helper: press a board Test button (e.g. 'pace', 'twist', 'charge'). */
+  test(key) { testMove(key); return this.state; },
   /** Test helper: force the next thing the game sends (e.g. 'bag', 'ropes', 'pair', 'power'). */
   force(activity) {
     clearObstacles();

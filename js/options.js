@@ -2,7 +2,7 @@
 // (trigger = click). Also works on desktop with the mouse. The game pauses while it's open.
 import * as THREE from 'three';
 
-const W = 1024, H = 2160;
+const W = 1024, H = 2250; // v65: +90 for the Test 5 row
 
 export class OptionsPanel {
   /**
@@ -139,6 +139,7 @@ export class OptionsPanel {
       button('test-bag', 'Speed', 577, 126); button('test-ropes', 'Ropes', 711, 126); button('test-wall', 'Walls', 845, 130); y += R;
       label('Test 3'); button('test-press', 'Press', 175, 150); button('test-chop', 'Chop', 335, 150); button('test-tiptoe', 'Jacks', 495, 150); button('test-charge', 'Charge', 655, 160); button('test-boss', 'Guardian', 825, 150); y += R;
       label('Test 4'); button('test-kneelab', 'Knee lab (75 s)', 175, 260); button('test-kettle', 'Hammer swing', 445, 220); button('test-stance', 'Stance', 675, 150); button('test-twist', 'Twist', 835, 140); y += R; // v61: what the headset can tell about your legs
+      label('Test 5'); button('test-pace', 'Next pace block', 175, 260); y += R; // v65
       label('Note'); button('note-slam', 'Slam missed', 175, 200, false); button('note-guard', 'Rep missed', 385, 200, false);
       button('note-fast', 'Too fast', 595, 180, false); button('note-great', 'Felt great', 785, 190, false);
     }

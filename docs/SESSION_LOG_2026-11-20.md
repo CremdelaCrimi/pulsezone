@@ -149,3 +149,13 @@ hour, and Morty (Muse) for a v64 smoke run + his top 3 gaps. Built:
   out (they stacked 2-3 deep over the BPM).
 Skipped: Gemini's zone ghost (exists since v58), bob-and-weave bar (side-to-side head travel),
 pose gates (pose walls exist). Morty's coach voice and boss already exist.
+- **Pace music** (`paceMusic`): in the "By workout" music style the synth set follows the pace look
+  (Push = furnace, All out = storm, Recover = harbour, Base = the day's set, or night if that set
+  is already a pace's). Changes land on the next bar, 15 s ahead of the block, with the sky.
+- **Spoken pace heads-up**: the coach voice says "push in thirty seconds. Pick it up now." etc.
+- **Recover breathing**: the first 40 s of a Recover block run the reactor's 4-in / 6-out breathing
+  with slow arm sweeps ("BREATHE IN - sweep both arms up slowly").
+- **Test 5 > Next pace block** (and `pz.test('pace')`): jumps to 32 s before the next pace change,
+  so blocks can be checked without a 15-minute run (Morty's v64 note). Board grew to 2250 px.
+Checks: 9 suites pass; emulator jump to Push turned the rails orange; 8.5 min smoke run finished
+with no console errors and summary punches 130 / 19 a minute / best minute 39 (auto-player).

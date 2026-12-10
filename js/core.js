@@ -215,6 +215,18 @@ export const PACE_LEAD = 30, PACE_RAMP = 20, PACE_GRACE = 30;
  * halfway through the 30 s heads-up (PACE_SKY_LEAD s before it starts) over ~3 s.
  */
 export const PACE_SKY_LEAD = 15;
+/**
+ * v65 pace music (Morty, 2026-12-10: "the track is the session's identity"): in the 'By workout'
+ * music style the synth set follows the pace look - Base keeps the day's own set, Push drives
+ * (furnace), All out goes dark and broken (storm), Recover goes light (harbour). If the day's set is
+ * already that pace's set, Base takes 'night' so every change is audible.
+ */
+export const PACE_MUSIC = Object.freeze({ push: 'furnace', allout: 'storm', recover: 'harbour' });
+export function paceMusic(pace, daySet = 'night') {
+  if (!pace) return daySet;
+  if (pace === 'base') return Object.values(PACE_MUSIC).includes(daySet) ? 'night' : daySet;
+  return PACE_MUSIC[pace] || daySet;
+}
 /** Which pace's look to show at training second t (the block PACE_SKY_LEAD s ahead), or null. */
 export function paceLookAt(plan, t) {
   if (!plan?.length) return null;
