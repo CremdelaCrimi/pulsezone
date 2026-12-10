@@ -4,7 +4,7 @@ import {
   SimulatedHeart, SimulatedPlayer, RemoteHeartSource, ZoneController, Phase, Zone,
   evaluateDifficulty, parseHeartRateMeasurement, wallPolygon, wallHitsHead, pickWallType, planOrb, swingMatches, heatLook,
   ACTIVITY_KEYS, chooseActivity, wallTypeFor, ChallengeBoost, boostDifficulty, HeartRateAttribution, musicTempo, mulberry32,
-  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, paceMusic, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
+  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, paceMusic, lowPunchY, LOW_PUNCH, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
   GUARD_ZONES, GUARD_SEQ_GAP, guardZonesFor, guardCovers, kcalPerMinute,
   ropeTier, ROPE_TIER_MULT, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX,
   STATIONS, STATION_STOP, chopSwing, TREE_CHOP, SLALOM, slalomCount, barrageVolleys, BOMB_VOLLEY, kneeGrab, kneePulled, pressLoaded, pressDone, chopGrab, chopDone, tiptoeReached, tiptoeHeight,
@@ -300,6 +300,11 @@ console.log('\n== Adaptive challenge: activity mix, stuck boost, learning, music
     check(first.records.length === 0 && first.bests.pct === 75 && second.records.join() === 'pct' && second.bests.score === 900
       && tooShort.records.length === 0 && tooShort.bests.pct === 80 && tooShort.bests.workouts === 3 && tooShort.bests.totalZoneSeconds === 360,
       'personal bests: first workout sets the bar, only real improvements count, short workouts set no records');
+    const noPpm = updateBests(second.bests, { ...sum, pct: 10, bestPpm: 60 }), morePpm = updateBests(noPpm.bests, { ...sum, pct: 10, bestPpm: 72 });
+    check([1.45, 1.6, 1.8].every((st) => { const lo = lowPunchY(st, 0), hi = lowPunchY(st, 1), c = punchCentre(st); return lo >= 0.72 && hi < c - 0.2 && lo > st - 0.8; }),
+      'v66: squat punches at waist height - at least 72 cm up, still well under the punch line');
+    check(noPpm.records.length === 0 && noPpm.bests.bestPpm === 60 && morePpm.records.join() === 'bestPpm' && morePpm.bests.bestPpm === 72,
+      'v66: best punch minute is a personal best; the first workout that has one only sets the bar');
   }
 
   // Finishing slam: both fists smashing down through the bar, together.

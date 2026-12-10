@@ -972,6 +972,13 @@ export function comboGap(tempo, intensity = 0) {
  * into them), plain orbs within the (now small) vertical spread. Before v64 they ranged from your face
  * to your belly.
  */
+/**
+ * v66 (Gio: "some balls still low to the ground"): squat-punch and low hammer orbs sat at
+ * standing - 0.95 (0.65-0.8 m for 1.6 m eyes, about knee height). Now waist height, 0.75-0.65 below
+ * the eyes: still a clear half squat (the punch line is ~0.34 below the eyes), never near the floor.
+ */
+export const LOW_PUNCH = Object.freeze({ drop: 0.75, jitter: 0.1, floor: 0.72 });
+export const lowPunchY = (standing, u = 0.5) => Math.max(LOW_PUNCH.floor, standing - LOW_PUNCH.drop + LOW_PUNCH.jitter * u);
 export const PUNCH_ZONE = Object.freeze({ drop: 0.215, step: 0.02, upper: 0.05 });
 /** Centre-line height for standard punches, from standing eye height (metres). */
 export const punchCentre = (standing) => standing - PUNCH_ZONE.drop * standing;
@@ -1766,13 +1773,16 @@ export const MIN_RECORD_SECONDS = 180;
  * Returns { bests, records } where records lists the stats that are new bests this time.
  */
 export function updateBests(prev, w) {
-  const b = { workouts: 0, totalZoneSeconds: 0, pct: 0, score: 0, streak: 0, reactor: 0, ...(prev || {}) };
+  const b = { workouts: 0, totalZoneSeconds: 0, pct: 0, score: 0, streak: 0, reactor: 0, ...(prev || {}) }; // bestPpm (v66) only once a workout has one
   b.workouts++;
   b.totalZoneSeconds += w.inZoneSeconds || 0;
   const records = [];
   if (w.trainingSeconds >= MIN_RECORD_SECONDS) {
-    for (const k of ['pct', 'score', 'streak', 'reactor']) {
-      if ((w[k] || 0) > (b[k] || 0)) { if (prev) records.push(k); b[k] = w[k]; } // first workout: sets the bar, no "new best"
+    for (const k of ['pct', 'score', 'streak', 'reactor', 'bestPpm']) {
+      // First workout sets the bar, no "new best". v66: likewise the first workout that has a stat
+      // at all (best punch minute is new in v65, so saved bests from before have none).
+      const had = prev && prev[k] != null;
+      if ((w[k] || 0) > (b[k] || 0)) { if (had) records.push(k); b[k] = w[k]; }
     }
   }
   return { bests: b, records };

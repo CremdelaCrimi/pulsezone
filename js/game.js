@@ -13,23 +13,23 @@ import {
   STATIONS, STATION_STOP, STATION_WINDOW, HAMMER_GAP, kneeGrab, kneePulled, pressLoaded, pressDone, chopSwing, TREE_CHOP, SLALOM, slalomCount, BOMB_VOLLEY, barrageVolleys, tiptoeReached, tiptoeHeight,
   treeCut, pickTilt, coreTwist, twistBeat, TWIST, TREE_TILTS, TREE_SIDE, armJack, jackHeight, jackBeat, JACKS,
   kettleSwing, numberSteps, pickNumberCombo, STANCE, PUNCH_NAMES,
-  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, paceLookAt, paceMusic, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
+  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, paceLookAt, paceMusic, lowPunchY, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v65';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v65';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v65';
-import { BossView } from './bossview.js?v65';
-import { WorldView } from './worlds.js?v65';
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v65';
+} from './core.js?v66';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v66';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v66';
+import { BossView } from './bossview.js?v66';
+import { WorldView } from './worlds.js?v66';
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v66';
 import { HostLink } from './link.js?v9';
-import { AudioEngine } from './audio.js?v65';
+import { AudioEngine } from './audio.js?v66';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v65';
-import { loadTuning, createDevPanel } from './dev.js?v65';
-import { KneeLab } from './kneelab.js?v65';
-import { MovePicker } from './movepicker.js?v65';
+import { OptionsPanel } from './options.js?v66';
+import { loadTuning, createDevPanel } from './dev.js?v66';
+import { KneeLab } from './kneelab.js?v66';
+import { MovePicker } from './movepicker.js?v66';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -464,7 +464,7 @@ function startWorkout() {
   stance = 'orthodox'; stanceNext = null; lastNumbers = ''; stanceFeet.visible = false;
   paceIdx = -1; paceNextIdx = -1;
   Object.assign(tstat, { slams: 0, slamHits: 0, aboveSec: 0, flatSec: 0, notes: [], landings: [] }); pendingNote = '';
-  punchTimes = []; chain.n = 0; chain.lit = false; chain.best = 0;
+  punchTimes = []; powerExplained = false; chain.n = 0; chain.lit = false; chain.best = 0;
   zoneStreak = 0; longestStreak = 0; streakFlash = 0; trend = trendShown = projSmooth = null; trendFor = 0;
   summaryBoard.visible = false; lastSummary = null;
   clearObstacles();
@@ -857,7 +857,7 @@ function spawnOrb(head, standing, activity, opts = {}) {
   }
   const chest = standing - 0.35;
   const y = opts.y ?? (activity === 'hammer' ? standing - 0.45 : activity === 'low'
-    ? Math.max(0.55, standing - 0.95 + Math.random() * 0.15)   // knee-to-hip height: squat and punch
+    ? lowPunchY(standing, Math.random())   // v66: waist height (was knee): squat and punch
     : power ? chest + (Math.random() - 0.5) * 0.15
       : Math.max(0.6, punchY(standing, 'plain', { spread: d.verticalSpread, u: Math.random() }))); // v64: one centre line
   const group = new THREE.Group();
@@ -872,6 +872,9 @@ function spawnOrb(head, standing, activity, opts = {}) {
     shell = new THREE.LineSegments(powerShellGeo, MAT.shell);
     shell.scale.setScalar(r);
     group.add(shell);
+    // v66 (Gio: "make the hard hit balls easier to understand"): say what to do on the orb itself.
+    const tag = new THREE.Sprite(powerTagMat()); tag.scale.set(0.52, 0.26, 1); tag.position.set(0, r + 0.2, 0); group.add(tag);
+    if (!powerExplained) { powerExplained = true; say('SPIKY ORB = PUNCH HARD! Full punch from the shoulder, through it', 2); coach.say('Spiky orb. Punch it hard, all the way through.', 1); }
   }
   let guide = null;
   if (swing) { guide = swingGuide(swing, hand); group.add(guide.group); }
@@ -890,7 +893,7 @@ function spawnOrb(head, standing, activity, opts = {}) {
  */
 function spawnHammers(head, standing) {
   const low = difficulty.intensity > 0.35 && Math.random() < 0.4;
-  const y = low ? Math.max(0.6, standing - 0.85) : standing - 0.45;
+  const y = low ? lowPunchY(standing, 0.3) : standing - 0.45; // v66: low pads at waist height
   for (const k of [0, 1]) spawnOrb(head, standing, 'hammer', { y, behind: k * difficulty.orbSpeed * HAMMER_GAP });
   if (low) say('SQUAT + HAMMER FISTS!', 1);
 }
@@ -904,7 +907,7 @@ function spawnPair(head, standing, finish = 'up') {
   const d = difficulty;
   const side = Math.random() < 0.5 ? -1 : 1;
   const lowX = side * (0.12 + Math.random() * 0.15);
-  const lowY = Math.max(0.55, standing - 0.95 + Math.random() * 0.1);
+  const lowY = lowPunchY(standing, Math.random());
   const highX = -side * (0.08 + Math.random() * 0.12);
   const highY = standing + 0.1 + Math.random() * 0.08;
   const lowHand = side < 0 ? 'left' : 'right';
@@ -1116,6 +1119,8 @@ function stationPoints(s) {
 }
 function stationRep(s, at, label) {
   s.reps++;
+  // v66 (Morty: the arm-jack arrows hid the scoreboard): once you have the move, the arrows go.
+  if (s.key === 'tiptoe' && s.reps >= 2) for (const gd of s.p.guides || []) gd.group.visible = false;
   // Wall-ball rounds: a rep within WALLBALL.onBeat s of a beat is ON THE BEAT (worth 1.5x).
   const beaty = s.round || s.beat;
   const onBeat = beaty && s.arrived && Math.min(Math.abs(gameTime - s.beatAt), Math.abs(s.nextBeatAt - gameTime)) <= (s.round ? WALLBALL.onBeat : s.key === 'twist' ? TWIST.onBeat : JACKS.onBeat);
@@ -2859,7 +2864,7 @@ function spawnCombo(head, standing, tpl) {
     const side = hand === 'left' ? -1 : 1;
     // Straights (1, 2) come down the middle: the jab just to your lead side, the cross almost dead centre.
     const x = tpl.nums && kind === 'jab' ? side * (hand === lead ? 0.1 : 0.05) : side * (kind === 'hook' ? 0.28 : kind === 'upper' && tpl.nums ? 0.12 : 0.17);
-    const y = kind === 'low' ? Math.max(0.55, standing - 0.85) : punchY(standing, kind, { i }); // v64: one centre line
+    const y = kind === 'low' ? lowPunchY(standing, 0.5) : punchY(standing, kind, { i }); // v64: one centre line; v66 low = waist
     const swing = kind === 'hook' ? (hand === 'left' ? 'right' : 'left') : kind === 'upper' ? 'up' : null;
     const activity = kind === 'low' ? 'low' : swing ? 'swing' : 'jab';
     const orb = spawnOrb(head, standing, activity, { x, y, hand, swing, behind: (snap + gap * i) * speed, combo: id });
@@ -2878,6 +2883,18 @@ function spawnCombo(head, standing, tpl) {
 let stance = 'orthodox', stanceNext = null, lastNumbers = '';
 const numberTemplate = (c) => ({ name: c.nums.join('-'), nums: c.nums, steps: numberSteps(c.nums, stance) });
 const numberMats = {};
+// v66: the label on power orbs, and whether this workout has explained them yet.
+let powerTagMatCache = null, powerExplained = false;
+function powerTagMat() {
+  if (powerTagMatCache) return powerTagMatCache;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#05080a'; g.fillStyle = '#ffd34d';
+  g.font = '900 54px system-ui, sans-serif'; g.lineWidth = 12; g.strokeText('PUNCH', 128, 40); g.fillText('PUNCH', 128, 40);
+  g.font = '900 50px system-ui, sans-serif'; g.strokeText('HARD!', 128, 96); g.fillText('HARD!', 128, 96);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return (powerTagMatCache = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+}
 function numberMat(n, hand) {
   const k = `${n}${hand}`;
   if (numberMats[k]) return numberMats[k];
@@ -3633,7 +3650,7 @@ function drawSummary(w, records) {
     ? `Test: slams ${tstat.slamHits}/${tstat.slams} · guards ${score.blocks}/${score.blocks + score.guardsMissed} · walls hit ${score.wallHits}/${score.wallHits + score.dodges} · bombs hit ${score.bombHits}/${score.bombHits + score.bombDodges} · above zone ${mmss(tstat.aboveSec)} · stuck sensor ${mmss(tstat.flatSec)} · notes ${tstat.notes.length}`
     : '';
   const bestLine = report ? '' : bests ? `Bests: ${bests.pct}% in zone · ${mmss(bests.streak)} streak · ${bests.score} points · ${bests.workouts} workout${bests.workouts === 1 ? '' : 's'}` : '';
-  const punchLine = w.punches ? `${w.punches} punches, best minute ${w.bestPpm || '--'}${chain.best >= HEAVY_CHAIN.start ? `, heavy chain ${chain.best}` : ''}` : '';
+  const punchLine = w.punches ? `${w.punches} punches, best minute ${w.bestPpm || '--'}${isNew('bestPpm') ? ' (NEW BEST!)' : bests?.bestPpm ? ` (best ${bests.bestPpm})` : ''}${chain.best >= HEAVY_CHAIN.start ? `, heavy chain ${chain.best}` : ''}` : '';
   g.fillText(report || [w.weekText || bestLine, paceEndLine(), punchLine, short].filter(Boolean).join('  ·  '), W / 2, 600, W - 60);
   sumTex.needsUpdate = true;
 }

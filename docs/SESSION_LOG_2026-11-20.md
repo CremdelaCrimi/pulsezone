@@ -159,3 +159,19 @@ pose gates (pose walls exist). Morty's coach voice and boss already exist.
   so blocks can be checked without a 15-minute run (Morty's v64 note). Board grew to 2250 px.
 Checks: 9 suites pass; emulator jump to Push turned the rails orange; 8.5 min smoke run finished
 with no console errors and summary punches 130 / 19 a minute / best minute 39 (auto-player).
+
+## v66 (2026-12-10)
+
+- **Low orbs raised** (Gio: "some balls still low to the ground"): squat punches, squat-then-punch
+  and low hammer pads all used standing - 0.85..0.95 (0.65-0.8 m for 1.6 m eyes, about knee
+  height). New `lowPunchY`: standing - 0.75 + up to 0.1, never under 0.72 m (emulator: 0.89 m).
+  Still a clear half squat. The hammer-swing grab stays low on purpose (hip hinge; the swing
+  detector needs it).
+- **Power orbs explained** (Gio: "make the hard hit balls easier to understand"): a big
+  "PUNCH HARD!" tag floats over every spiky orb (readable from ~5 m), and the first one of a
+  workout is called out on the board and by the coach voice ("Spiky orb. Punch it hard, all the
+  way through."). The weak-hit message was already "Power orb - full punch from the shoulder!".
+- **Best punch minute is a personal best** (`updateBests` key `bestPpm`); end board shows
+  "(NEW BEST!)" or your best. Saved bests from before v65 just set the bar on the next workout.
+- **Arm-jack arrows hide after 2 reps** (Morty: they covered the scoreboard on desktop).
+Checks: 9 suites pass, emulator shows the tag and low orbs at 0.89 m, no console errors.
