@@ -4,7 +4,7 @@ import {
   SimulatedHeart, SimulatedPlayer, RemoteHeartSource, ZoneController, Phase, Zone,
   evaluateDifficulty, parseHeartRateMeasurement, wallPolygon, wallHitsHead, pickWallType, planOrb, swingMatches, heatLook,
   ACTIVITY_KEYS, chooseActivity, wallTypeFor, ChallengeBoost, boostDifficulty, HeartRateAttribution, musicTempo, mulberry32,
-  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
+  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
   GUARD_ZONES, GUARD_SEQ_GAP, guardZonesFor, guardCovers, kcalPerMinute,
   ropeTier, ROPE_TIER_MULT, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX,
   STATIONS, STATION_STOP, chopSwing, TREE_CHOP, SLALOM, slalomCount, barrageVolleys, BOMB_VOLLEY, kneeGrab, kneePulled, pressLoaded, pressDone, chopGrab, chopDone, tiptoeReached, tiptoeHeight,
@@ -194,7 +194,7 @@ console.log('\n== Adaptive challenge: activity mix, stuck boost, learning, music
 
   // Learning: a synthetic player whose heart responds strongly to side squats and barely to punches.
   // Generated with a slightly different lag than the learner assumes, plus noise.
-  const truth = { jab: 0.2, low: 1.0, swing: 0.5, duck: 1.1, lateral: 0.8, squatSide: 2.0, trace: 0.6, sweep: 1.0, power: 0.7, pair: 1.3, bag: 0.3, ropes: 1.5, guard: 0.9, heavy: 0.8, sled: 1.6, barrage: 1.2, hammer: 0.9, knee: 1.4, press: 1.5, chop: 1.1, tiptoe: 0.5, pose: 1.1, kettle: 1.4 };
+  const truth = { jab: 0.2, low: 1.0, swing: 0.5, duck: 1.1, lateral: 0.8, squatSide: 2.0, trace: 0.6, sweep: 1.0, power: 0.7, pair: 1.3, bag: 0.3, ropes: 1.5, guard: 0.9, heavy: 0.8, sled: 1.6, barrage: 1.2, hammer: 0.9, knee: 1.4, press: 1.5, chop: 1.1, tiptoe: 0.5, pose: 1.1, kettle: 1.4, twist: 1.0 };
   const att = new HeartRateAttribution({ weights: Object.fromEntries(ACTIVITY_KEYS.map((k) => [k, 1.0])) });
   const rng = mulberry32(7);
   const tr = Object.fromEntries(ACTIVITY_KEYS.map((k) => [k, 0]));
@@ -361,6 +361,38 @@ console.log('\n== Adaptive challenge: activity mix, stuck boost, learning, music
     check(comboChance(0.1) === 0 && comboChance(0.9) > comboChance(0.4), 'no combos when easy; more as intensity rises');
     const cp = comboPlan(10, 4, 0.5);
     check(cp.kind === 'solo' && cp.start === 9.5 && cp.end === 12, 'a combo gets the lane to itself');
+  }
+
+  // v65: punch rate on the end board.
+  {
+    const ts = Array.from({ length: 180 }, (_, i) => i * (600 / 180)); // 180 punches over 10 minutes, even
+    const burst = ts.concat(Array.from({ length: 60 }, (_, i) => 300 + i * 0.5)); // +60 in one 30 s burst
+    check(punchStats(ts, 600).perMin === 18 && punchStats(ts, 600).n === 180, 'v65: punches a minute = landed punches / training minutes');
+    check(punchStats(burst, 600).bestMin >= 78 && punchStats(burst, 600).bestMin <= 80, `v65: best rolling minute catches a burst (${punchStats(burst, 600).bestMin})`);
+    check(punchStats([], 600).n === 0 && punchStats([1, 2], 20).perMin === 0 && punchStats([1, NaN], 120).n === 1, 'v65: empty, too short, bad values');
+  }
+
+  // v65: heavy chain + pace skies.
+  {
+    let n = 0, lit = 0;
+    for (let i = 0; i < 5; i++) { const r = heavyChain(n, 'heavy'); n = r.n; if (r.lights) lit++; }
+    const keep = heavyChain(n, 'heavy'), brk = heavyChain(keep.n, 'solid'), quiet = heavyChain(3, 'tap');
+    check(lit === 1 && n === HEAVY_CHAIN.start && keep.lit && !keep.lights, 'v65: 5 heavy punches in a row light the chain once; it stays lit');
+    check(brk.n === 0 && brk.broke && !quiet.broke && heavyChain(6, 'miss').broke, 'v65: a solid hit, a tap or a miss breaks it (only announced if it was lit)');
+    const plan = [{ start: 0, end: 100, pace: 'base' }, { start: 100, end: 200, pace: 'push' }];
+    check(paceLookAt(plan, 50) === 'base' && paceLookAt(plan, 100 - PACE_SKY_LEAD + 1) === 'push' && paceLookAt(null, 5) === null, 'v65: the sky turns to the next pace halfway through the heads-up');
+  }
+
+  // v65: core twist.
+  {
+    const base = 1.6, st = {}, f = (x, y, sep = 0.1) => ({ L: { x: x - sep / 2, y }, R: { x: x + sep / 2, y } });
+    const go = (x, y, side, headY = base, sep) => coreTwist(st, { ...f(x, y, sep), headY, base, side });
+    check(go(0, base - 0.55, 1) === null && st.held, 'v65 twist: hands together on the core at belly height = holding, not yet a rep');
+    check(go(TWIST.gateX + 0.02, base - 0.55, 1) === 'twist', 'v65 twist: carry it to the lit gate = a twist');
+    check(go(TWIST.gateX + 0.02, base - 0.55, -1) === null && go(-TWIST.gateX - 0.02, base - 0.55, -1, base - 0.1) === 'tucked', 'v65 twist: only the lit gate counts; half squat = LOW TWIST');
+    check(go(TWIST.gateX + 0.02, base - 0.55, 1, base, 0.5) === 'loose' && go(TWIST.gateX + 0.02, base - 0.55, 1, base, 0.5) === null, 'v65 twist: hands apart = loose once, no rep');
+    check(go(TWIST.gateX + 0.02, base + 0.1, 1) === null, 'v65 twist: up at head height does not count (keep it low)');
+    check(twistBeat(0) > twistBeat(1) && ST65.twist.reps === 8 && TWIST.gateX <= 0.35, 'v65 twist: 8 per station, beat quickens with intensity, gates within a trunk turn');
   }
 
   // Workout shapes.

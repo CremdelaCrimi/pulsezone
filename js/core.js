@@ -203,12 +203,23 @@ export function profileOffset(profile, t, total = 900) {
  * `mix` = the act whose move weights a pace uses; `open` = that side of the band also counts.
  */
 export const PACES = Object.freeze({
-  base: Object.freeze({ name: 'BASE', off: 0, mix: 'groove' }),
-  push: Object.freeze({ name: 'PUSH', off: 10, mix: 'burn' }),
-  allout: Object.freeze({ name: 'ALL OUT', off: 18, mix: 'fight', open: 'up' }),
-  recover: Object.freeze({ name: 'RECOVER', off: -12, mix: 'groove', open: 'down' }),
+  base: Object.freeze({ name: 'BASE', off: 0, mix: 'groove', sky: 0x07141f, glow: 0x3fd4ff }),
+  push: Object.freeze({ name: 'PUSH', off: 10, mix: 'burn', sky: 0x1a1006, glow: 0xffa53d }),
+  allout: Object.freeze({ name: 'ALL OUT', off: 18, mix: 'fight', open: 'up', sky: 0x22050b, glow: 0xff3b4f }),
+  recover: Object.freeze({ name: 'RECOVER', off: -12, mix: 'groove', open: 'down', sky: 0x0c0a24, glow: 0x8f7dff }),
 });
 export const PACE_LEAD = 30, PACE_RAMP = 20, PACE_GRACE = 30;
+/**
+ * v65 pace skies (Gemini idea round 2026-12-10: "you feel the block in peripheral vision without
+ * reading text"): each pace has a sky and a glow colour; the world fades to the NEXT block's look
+ * halfway through the 30 s heads-up (PACE_SKY_LEAD s before it starts) over ~3 s.
+ */
+export const PACE_SKY_LEAD = 15;
+/** Which pace's look to show at training second t (the block PACE_SKY_LEAD s ahead), or null. */
+export function paceLookAt(plan, t) {
+  if (!plan?.length) return null;
+  return plan[paceAt(plan, t + PACE_SKY_LEAD)].pace;
+}
 /** Block layouts for a 15-minute training block (seconds); shorter or longer workouts scale. */
 export const PACE_LAYOUTS = Object.freeze({
   steady: [['base', 180], ['push', 90], ['base', 180], ['push', 90], ['base', 150], ['push', 60], ['base', 150]],
@@ -654,6 +665,8 @@ export const ACTIVITIES = Object.freeze([
   { key: 'press', label: 'Wall-ball rounds', kind: 'station', from: 0.3, base: 0.07, prior: 1.6 },
   { key: 'chop', label: 'Tree chops', kind: 'station', from: 0.25, base: 0.25, prior: 1.2 },
   { key: 'tiptoe', label: 'Arm jacks', kind: 'station', from: 0.15, base: 0.2, prior: 0.6 },
+  // v65 core twist (Gemini idea round 2026-12-10): hold the energy core in both hands, sit into a half squat, twist it gate to gate on the beat.
+  { key: 'twist', label: 'Core twists', kind: 'station', from: 0.25, base: 0.2, prior: 1.1 },
   // v62 hammer swing (Gio's kettlebell idea): hinge, grab the hammer low, snap your hips and swing it up into the bag top.
   { key: 'kettle', label: 'Hammer swings', kind: 'station', from: 0.3, base: 0.25, prior: 1.5 },
   { key: 'bag', label: 'Speed bag', kind: 'burst', from: 0.35, base: 0.1, prior: 0.3 },     // per punch on the bag
@@ -869,7 +882,7 @@ export function lanePlan(activity, { now = 0, speed, intensity = 0.5, depth = 0,
       const arrive = now + (dist - 0.5) / speed;
       return { kind: 'solo', start: arrive - 0.7, end: arrive + 0.7 };
     }
-    case 'knee': case 'press': case 'chop': case 'tiptoe': case 'kettle': { // flies in, stops in front of you, waits `hold` s
+    case 'knee': case 'press': case 'chop': case 'tiptoe': case 'kettle': case 'twist': { // flies in, stops in front of you, waits `hold` s
       const arrive = now + (SPAWN_DISTANCE - STATION_STOP) / speed;
       return { kind: 'solo', start: arrive - 0.6, end: arrive + stationHold(activity, intensity) + 0.5 };
     }
@@ -973,7 +986,7 @@ export const SPOTLIGHT_MOVES = Object.freeze(['power', 'guard', 'low', 'swing', 
 export const SPOTLIGHT_NAMES = Object.freeze({
   power: 'POWER ROUND', guard: 'DEFENCE DRILL', low: 'SQUAT ROUND', swing: 'HOOKS & UPPERCUTS', pair: 'SQUAT + PUNCH UP', hammer: 'HAMMER FISTS',
   sweep: 'TWO-HAND ROPES', trace: 'ROPE ROUND', duck: 'DUCK & WEAVE', squatSide: 'SIDE SQUATS', lateral: 'FOOTWORK',
-  knee: 'KNEE DRIVES', press: 'WALL BALLS', chop: 'WOODCHOPPERS', tiptoe: 'ARM JACKS', kettle: 'HAMMER SWINGS',
+  knee: 'KNEE DRIVES', press: 'WALL BALLS', chop: 'WOODCHOPPERS', tiptoe: 'ARM JACKS', kettle: 'HAMMER SWINGS', twist: 'CORE TWISTS',
 });
 /** Is a spotlight due at this many seconds into training (given when the last one started)? */
 export function spotlightDue(t, lastStart) {
@@ -1048,6 +1061,7 @@ export const STATIONS = Object.freeze({
   chop: { hold: 16, reps: 10 },  // v63: 5 cuts on one side, then the tree moves over for 5 more
   tiptoe: { hold: 10, reps: 5 }, // v63: arm jacks x5 (key kept from the tiptoe reach it replaces)
   kettle: { hold: 10, reps: 5 }, // v62 hammer swings: hinge low, swing it up into the bag top
+  twist: { hold: 12, reps: 8 },  // v65 core twists: 8 gate touches, alternating sides, on a beat
 });
 /**
  * Wall-ball rounds: squat -> drive up -> press overhead, continuously, on a beat that ladders from
@@ -1178,6 +1192,33 @@ export function armJack(state, { L, R, starL, starR, headY, base }) {
 }
 
 /**
+ * Core twist (v65; Gemini idea round 2026-12-10: "recruits the obliques in a different plane than
+ * boxing or ropes, zero stepping"). A standing Russian twist: hold the glowing core in both hands
+ * (fists within `together` m), between hip and chest height, and turn your trunk so the core touches
+ * the lit gate on one side, then the other. Feet stay planted: only the trunk turns. Sitting into a
+ * half squat (head `tuck` m+ below standing) makes it a TUCKED twist (bonus). Gates sit `gateX` m
+ * out from your centre line, a rep is the hands' midpoint crossing past the lit gate.
+ * Heights are relative to standing eye height; x is to your right of the centre line.
+ */
+export const TWIST = Object.freeze({ gateX: 0.3, together: 0.28, top: -0.2, bottom: -0.95, tuck: 0.08, slowBeat: 1.25, fastBeat: 0.85, onBeat: 0.3 });
+export const twistBeat = (intensity) => lerp(TWIST.slowBeat, TWIST.fastBeat, clamp01(Number.isFinite(intensity) ? intensity : 0.5));
+/**
+ * One frame of core twists. `L`, `R` fists ({x, y}) relative to the centre line; `headY`, `base` =
+ * eye height now and standing; `side` = the lit gate (-1 left, 1 right). Returns 'twist' / 'tucked'
+ * when the held core reaches the lit gate (the caller then lights the other one), 'loose' once if
+ * the hands come apart, otherwise null.
+ */
+export function coreTwist(state, { L, R, headY, base, side }) {
+  const gap = Math.hypot(L.x - R.x, L.y - R.y);
+  const midX = (L.x + R.x) / 2, midY = (L.y + R.y) / 2 - base;
+  const held = gap <= TWIST.together && midY <= TWIST.top && midY >= TWIST.bottom;
+  if (!held) { if (state.held) { state.held = false; return 'loose'; } return null; }
+  state.held = true;
+  if (midX * side >= TWIST.gateX) return headY <= base - TWIST.tuck ? 'tucked' : 'twist';
+  return null;
+}
+
+/**
  * Hammer swing (v62, Gio: "kettlebell swing could be like a hammer ... you bend and grab and need to
  * quickly hit the top of a bag"). Both hands together low (below your knees' height, hips hinged:
  * head 10 cm+ down) grabs the hammer. Then, within `window` s, hands up to chest height and out in
@@ -1302,6 +1343,17 @@ export const punchPower = (speed, travel) => clamp01(0.55 * clamp01((speed - 1) 
 export const HIT_TIERS = Object.freeze({ solid: 0.35, heavy: 0.7 });
 export const hitTier = (power) => (power >= HIT_TIERS.heavy ? 'heavy' : power >= HIT_TIERS.solid ? 'solid' : 'tap');
 export const HEAVY_BONUS = 1.5;
+/**
+ * Heavy chain (v65, Gemini idea round 2026-12-10: at 100+ punches a minute players drift into lazy
+ * arm taps). HEAVY_CHAIN.start heavy punches in a row light your fists gold; while lit every punch
+ * scores x HEAVY_CHAIN.mult on top. A tap, a solid hit or a missed punch breaks it.
+ * Returns the new chain count and whether it just lit / just broke.
+ */
+export const HEAVY_CHAIN = Object.freeze({ start: 5, mult: 1.25 });
+export function heavyChain(n, tier) {
+  if (tier === 'heavy') { const next = n + 1; return { n: next, lit: next >= HEAVY_CHAIN.start, lights: next === HEAVY_CHAIN.start, broke: false }; }
+  return { n: 0, lit: false, lights: false, broke: n >= HEAVY_CHAIN.start };
+}
 
 /** Speed bag: points for a burst of hits (5 each, more for a big flurry). */
 export const bagPoints = (hits) => Math.round(5 * hits + 2 * Math.max(0, hits - 15));
@@ -1648,6 +1700,19 @@ export function summarizeWorkout(rows) {
     peakBpm: beats.length ? Math.max(...beats) : 0,
     recovery: recoveryDrop(rows),
   };
+}
+
+/**
+ * Punch rate (v65): landed punches (jab / cross / hook / uppercut / squat punch / power) at training
+ * seconds `times`. Returns the count, the average a minute over `trainingSeconds`, and the best
+ * rolling 60 s. The UNM tempo study ran 60-120 a minute, so the end board shows where you sat.
+ */
+export function punchStats(times, trainingSeconds) {
+  const t = (times || []).filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  const mins = trainingSeconds / 60;
+  let best = 0;
+  for (let i = 0, j = 0; i < t.length; i++) { while (t[i] - t[j] >= 60) j++; best = Math.max(best, i - j + 1); }
+  return { n: t.length, perMin: mins >= 0.5 ? Math.round(t.length / mins) : 0, bestMin: trainingSeconds >= 60 ? best : 0 };
 }
 
 /**

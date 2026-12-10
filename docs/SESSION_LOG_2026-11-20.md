@@ -129,3 +129,23 @@ Gio: "make the standard punches closer to the center of the person rather than t
   0.5 -> 0.3 s; EASY spawnInterval 2.2 -> 1.9 s. Model: 69 / 77 / 91 / 102 / 110 punches a minute
   from easy to full (punch-only; other moves dilute it).
 - Cache tags `?v64`.
+
+## v65 (2026-12-10): idea round with Gemini + Morty, first builds
+
+Asked Gemini (chat "VR Fitness Mechanics for Heart Rate") for 6 ideas ranked by (fun + HR) per build
+hour, and Morty (Muse) for a v64 smoke run + his top 3 gaps. Built:
+- **Punch rate on the end board** (`punchStats`): score cell shows punches a minute; the bottom line
+  shows total punches and the best rolling minute (and the heavy chain, if one lit).
+- **Pace skies** (Gemini #2): each pace has a sky + glow colour (`PACES[k].sky/glow`); the world fades
+  to the next block's look `PACE_SKY_LEAD` = 15 s before it starts (halfway through the heads-up);
+  the lane rails glow the pace colour.
+- **Heavy chain** (Gemini #1, our power tiers already existed): 5 heavy punches in a row light both
+  fists gold, x1.25 per punch until a solid/tap hit or a miss (`heavyChain`).
+- **Core twist** station (Gemini #4, key `twist`): hold the core in both hands at belly height, carry
+  it to the lit gate 30 cm out, the other gate lights; half squat = LOW TWIST (+5). 8 per station on
+  a beat (1.25 -> 0.85 s). Feet planted. Board button Body > Twist, Test 4 > Twist, picker card.
+- **Morty fixes**: number tags show the punch name under the digit (JAB / CROSS / HOOK / UPPER) and
+  the call-out lists them; hammer-swing station label is named; a new score pop hurries older ones
+  out (they stacked 2-3 deep over the BPM).
+Skipped: Gemini's zone ghost (exists since v58), bob-and-weave bar (side-to-side head travel),
+pose gates (pose walls exist). Morty's coach voice and boss already exist.

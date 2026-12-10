@@ -3,7 +3,7 @@
 // how to do it; trigger switches it on or off. Opens when you enter VR (the workout waits), and from
 // the board (Pick moves). Gio: "a nice choose-the-workout-types ... when you aim at it, a quick
 // video of the move as reference before starting".
-import { MOVE_FIGS, drawFigure } from './movefig.js?v64';
+import { MOVE_FIGS, drawFigure } from './movefig.js?v65';
 // v62 (Gio: "very blurry and goes left and right"): drawn at 2x resolution with anisotropic filtering,
 // 7 columns (room for the hammer swing), and game.js keeps it anchored where it opened.
 
@@ -23,6 +23,7 @@ export const PICK_CARDS = Object.freeze([
   { id: 'press', name: 'Wall ball', keys: ['press'], cat: 'Body', text: 'Squat, drive up, press the ball to the ring on the beat. 10-15 s, then the ropes.' },
   { id: 'chop', name: 'Tree chop', keys: ['chop'], cat: 'Body', text: 'The tree stands on one side: chop through its tilted cut mark 5 times, then it moves over for 5 more.' },
   { id: 'kettle', name: 'Hammer swing', keys: ['kettle'], cat: 'Body', text: 'Hinge at the hips and grab the hammer low with both hands, then snap your hips and swing it up onto the bag top.' },
+  { id: 'twist', name: 'Core twist', keys: ['twist'], cat: 'Body', text: 'Hold the core in both hands, sit into a half squat, twist it to the lit gate. Feet stay put.' },
   { id: 'tiptoe', name: 'Arm jacks', keys: ['tiptoe'], cat: 'Body', text: 'Arms down by your sides, then sweep both up to the two stars. 5 on the beat; up on your toes for a bonus.' },
   { id: 'duck', name: 'Duck walls', keys: ['duck'], cat: 'Walls', text: 'A bar slides in at head height: squat under it.' },
   { id: 'squatSide', name: 'Side squats', keys: ['squatSide'], cat: 'Walls', text: 'Squat and dip your head to the open side, left or right. Feet stay put.' },

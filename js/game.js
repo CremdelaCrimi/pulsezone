@@ -8,28 +8,28 @@ import {
   planOrb, swingMatches, heatLook, ACTIVITIES, chooseActivity, wallTypeFor, ChallengeBoost, boostDifficulty,
   HeartRateAttribution, PROFILES, profileOffset, wallDepth, barrageShape, barragePlan, bombHits, HEAVY_TARGETS, heavyPoints, sledTucked, tracePath, traceSeconds, tracePoints, sweepPath, sweepSeconds, SWEEP_HALF_GAP,
   TRACE_RADIUS, TRACE_DEPTH, onRope, LOW_WALLS, heartTrend, streakMilestone, ZONE_STREAK_STEP,
-  summarizeWorkout, updateBests, MIN_RECORD_SECONDS, SLAM_BOX, SLAM_GAP, fistSlams, slamTogether,
+  summarizeWorkout, punchStats, updateBests, MIN_RECORD_SECONDS, SLAM_BOX, SLAM_GAP, fistSlams, slamTogether,
   SHIFT, shiftWanted, shiftOffsetAt, breathAt, sensorLooksFlat, SPOTLIGHT, SPOTLIGHT_NAMES, spotlightDue, pickSpotlight, availableCombos, comboGap, comboPad, comboChance, comboPlan, punchY,
   STATIONS, STATION_STOP, STATION_WINDOW, HAMMER_GAP, kneeGrab, kneePulled, pressLoaded, pressDone, chopSwing, TREE_CHOP, SLALOM, slalomCount, BOMB_VOLLEY, barrageVolleys, tiptoeReached, tiptoeHeight,
-  treeCut, pickTilt, TREE_TILTS, TREE_SIDE, armJack, jackHeight, jackBeat, JACKS,
+  treeCut, pickTilt, coreTwist, twistBeat, TWIST, TREE_TILTS, TREE_SIDE, armJack, jackHeight, jackBeat, JACKS,
   kettleSwing, numberSteps, pickNumberCombo, STANCE, PUNCH_NAMES,
-  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
+  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, paceLookAt, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
-  hitTier, HEAVY_BONUS, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v64';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v64';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v64';
-import { BossView } from './bossview.js?v64';
-import { WorldView } from './worlds.js?v64';
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v64';
+  hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
+} from './core.js?v65';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v65';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v65';
+import { BossView } from './bossview.js?v65';
+import { WorldView } from './worlds.js?v65';
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v65';
 import { HostLink } from './link.js?v9';
-import { AudioEngine } from './audio.js?v64';
+import { AudioEngine } from './audio.js?v65';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v64';
-import { loadTuning, createDevPanel } from './dev.js?v64';
-import { KneeLab } from './kneelab.js?v64';
-import { MovePicker } from './movepicker.js?v64';
+import { OptionsPanel } from './options.js?v65';
+import { loadTuning, createDevPanel } from './dev.js?v65';
+import { KneeLab } from './kneelab.js?v65';
+import { MovePicker } from './movepicker.js?v65';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -88,7 +88,7 @@ const settings = {
   // The moveset: which moves the game may send you. Shared by the page checklist and the VR board.
   moves: {
     jab: true, low: true, swing: true, power: true, pair: true, guard: false, trace: true, sweep: true, hammer: true,
-    knee: true, press: true, chop: true, tiptoe: true, kettle: true, // whole-body stations (kettle = v62 hammer swing)
+    knee: true, press: true, chop: true, tiptoe: true, kettle: true, twist: true, // whole-body stations (kettle = v62 hammer swing)
     charge: true, // charge and coast: an all-out 30 s, then land in your zone
     acts: true,    // the workout in themed chapters of ~4 min (v55)
     program: true, // weekly plan: 3 workouts a week, Steady -> Waves -> Build (picks the shape)
@@ -113,7 +113,7 @@ const MOVE_LABELS = {
   jab: 'Punches', low: 'Squat punches', swing: 'Hooks & uppercuts', power: 'Power orbs', pair: 'Squat then punch up', guard: 'Guard & counter', hammer: 'Hammer fists',
   trace: 'Rope tracing', sweep: 'Two-hand rope', bag: 'Speed bag', ropes: 'Battle ropes', heavy: 'Heavy bag', sled: 'Sled run', barrage: 'Dodge barrage (missiles)',
   duck: 'Duck', squatSide: 'Side squat', lean: 'Lean left/right', pillar: 'Centre pillar', shift: 'Side shifts (step left/right)', pose: 'Pose walls (hold a Y, a T, or a squat + press)',
-  knee: 'Pull-down knee drive', press: 'Wall-ball rounds', chop: 'Tree chop (one side, tilted cuts, 5 each side)', tiptoe: 'Arm jacks (x5 on the beat)', kettle: 'Hammer swing (hinge, grab low, swing it up onto the bag)',
+  knee: 'Pull-down knee drive', press: 'Wall-ball rounds', chop: 'Tree chop (one side, tilted cuts, 5 each side)', tiptoe: 'Arm jacks (x5 on the beat)', kettle: 'Hammer swing (hinge, grab low, swing it up onto the bag)', twist: 'Core twist (hold the core, half squat, twist it gate to gate)',
   charge: 'Charge & coast (all out, then land in your zone)',
   acts: 'Acts (the workout in ~4-minute chapters)', program: 'Weekly plan (3 a week: Steady, Waves, Build; each day has a name)',
   blocks: 'Pace blocks (Base / Push / All out / Recover, instead of one zone)',
@@ -139,7 +139,7 @@ const enabledActivities = (forSpawn = false) => ({
   squatSide: settings.moves.squatSide,
   pose: settings.moves.pose,
   lateral: settings.moves.lean || settings.moves.pillar,
-  knee: settings.moves.knee, press: settings.moves.press, chop: settings.moves.chop, tiptoe: settings.moves.tiptoe, kettle: settings.moves.kettle,
+  knee: settings.moves.knee, press: settings.moves.press, chop: settings.moves.chop, tiptoe: settings.moves.tiptoe, kettle: settings.moves.kettle, twist: settings.moves.twist,
 });
 if (params.has('warmup')) settings.warmUpSeconds = Number(params.get('warmup')) * 60; // ?warmup= is in minutes
 if (params.has('minutes')) settings.trainingMinutes = Number(params.get('minutes'));
@@ -263,6 +263,23 @@ function makeFist(hand) {
   return { hand, mesh: m, speed: 0, vel: new THREE.Vector3(), last: new THREE.Vector3(), hasLast: false, world: new THREE.Vector3(), source: null, hist: [] };
 }
 const fists = [makeFist('left'), makeFist('right')];
+// v65 heavy chain: 5 heavy punches in a row light both fists gold (x1.25 per punch) until a light hit or a miss.
+const chain = { n: 0, lit: false, best: 0 };
+const CHAIN_GOLD = new THREE.Color(0xffc04d);
+function chainStep(tier) {
+  const r = heavyChain(chain.n, tier);
+  chain.n = r.n; chain.lit = r.lit; chain.best = Math.max(chain.best, r.n);
+  if (r.lights) { say('HEAVY CHAIN! Keep every punch heavy for x1.25'); audio.sfx('streak', { level: 3 }); pulseBoth(0.7, 90); logEvent('chain', { lit: true }); }
+  if (r.broke) { say('Chain broken - throw from the shoulder', 3); logEvent('chain', { lit: false, n: tier }); }
+}
+function updateChainGlow() {
+  for (const f of fists) {
+    const m = f.mesh.material;
+    m.emissive.set(HAND_COLOR[f.hand]);
+    if (chain.lit) m.emissive.lerp(CHAIN_GOLD, 0.6 + 0.2 * Math.sin(gameTime * 9));
+    m.emissiveIntensity = chain.lit ? 0.9 : 0.25;
+  }
+}
 const fistByHand = { left: fists[0], right: fists[1] };
 const grips = [renderer.xr.getControllerGrip(0), renderer.xr.getControllerGrip(1)];
 const gripHand = [null, null];
@@ -444,6 +461,7 @@ function startWorkout() {
   stance = 'orthodox'; stanceNext = null; lastNumbers = ''; stanceFeet.visible = false;
   paceIdx = -1; paceNextIdx = -1;
   Object.assign(tstat, { slams: 0, slamHits: 0, aboveSec: 0, flatSec: 0, notes: [], landings: [] }); pendingNote = '';
+  punchTimes = []; chain.n = 0; chain.lit = false; chain.best = 0;
   zoneStreak = 0; longestStreak = 0; streakFlash = 0; trend = trendShown = projSmooth = null; trendFor = 0;
   summaryBoard.visible = false; lastSummary = null;
   clearObstacles();
@@ -535,7 +553,7 @@ function testMove(key) {
     queuedCombo = numberTemplate(pickNumberCombo({ intensity: Math.max(0.5, difficulty.intensity), swing: en.swing, last: lastNumbers }));
   }
   queuedActivity = key; queuedFor = 0; testQueued = true;
-  const names = { sweep: 'two-hand rope + slam', duck: 'duck wall', lateral: 'lean wall', squatSide: 'side-squat wall', knee: 'knee drive', press: 'ceiling press', chop: 'tree chop', kettle: 'hammer swing', tiptoe: 'arm jacks' };
+  const names = { sweep: 'two-hand rope + slam', duck: 'duck wall', lateral: 'lean wall', squatSide: 'side-squat wall', knee: 'knee drive', press: 'ceiling press', chop: 'tree chop', kettle: 'hammer swing', tiptoe: 'arm jacks', twist: 'core twist' };
   say(`Test: ${names[key] || key} coming${after}`, 1);
 }
 function setSound(on) { settings.sound = on; audio.setEnabled(on); $('sound').checked = on; saveSettings(); }
@@ -917,6 +935,7 @@ const axeHandleGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.55, 8);
 const axeHeadGeo = new THREE.BoxGeometry(0.16, 0.1, 0.03);
 const axeMat = new THREE.MeshStandardMaterial({ color: 0xc8d2dc, metalness: 0.7, roughness: 0.3, emissive: 0x334455, emissiveIntensity: 0.4 });
 const hipRingGeo = new THREE.RingGeometry(0.12, 0.16, 32);
+const twistGateGeo = new THREE.BoxGeometry(0.06, 0.62, 0.06); // v65 core-twist gates
 const tipStarGeo = new THREE.OctahedronGeometry(0.13, 0); // bigger again in v55 (Morty: still looked small)
 const tipHaloGeo = new THREE.RingGeometry(0.17, 0.22, 32);
 // Hammer swing (v62): a sledgehammer resting low in front of you, and a heavy bag whose top you smash.
@@ -963,6 +982,7 @@ const STATION_SAY = {
   chop: 'TREE CHOP! Hands together at the light, chop through the cut mark - 5 each side',
   tiptoe: 'ARM JACKS! Arms down by your sides, then sweep both up to the stars - 5 on the beat',
   kettle: 'HAMMER SWING! Hinge down, grab it low, snap your hips and smash the bag top',
+  twist: 'CORE TWIST! Hold the core in both hands, sit into a half squat, twist it to the lit gate - feet stay put',
 };
 const stTmpL = new THREE.Vector3(), stTmpR = new THREE.Vector3(), stTmpH = new THREE.Vector3(), stMid = new THREE.Vector3();
 function spawnStation(head, standing, key) {
@@ -1037,6 +1057,15 @@ function spawnStation(head, standing, key) {
     const gm = glow(); gm.opacity = 0.8;
     p.guides = [stationGuide(p.home.clone().add(new THREE.Vector3(0, 0.12, 0)), new THREE.Vector3(0, p.bagY + 0.12, -0.1), gm)]; // swing it UP and out
     group.add(p.hammer, p.bag, p.guides[0].group);
+  } else if (key === 'twist') {
+    // Core twist (v65): a glowing core to hold in both hands at belly height and a gate on each side;
+    // the lit gate flips with every twist. Feet stay planted: the trunk turns, the hands carry the core.
+    p.home = new THREE.Vector3(0, base - 0.55, 0.05);
+    p.core = new THREE.Mesh(orbGeo, glow()); p.core.material.color.set(0xffc04d); p.core.scale.setScalar(0.11); p.core.position.copy(p.home);
+    p.gates = [-1, 1].map((sx) => { const m = new THREE.Mesh(twistGateGeo, glow()); m.position.set(sx * (TWIST.gateX + 0.07), base - 0.55, 0.05); group.add(m); return m; });
+    p.side = Math.random() < 0.5 ? -1 : 1; p.twist = { held: false }; p.flashAt = -9;
+    p.guides = [];
+    group.add(p.core);
   } else {
     // Arm jacks (v63, replaces the one-hand tiptoe reach; key kept): a star up and out on each side,
     // an arrow from each hip up to it, 5 jacks on a beat.
@@ -1056,7 +1085,7 @@ function spawnStation(head, standing, key) {
     reps: 0, need: STATIONS[key].reps, stage: 0, stageAt: 0, smokeT: 0, done: false, doneAge: 0, nagAt: -9,
     round: !!STATIONS[key].round, beatAt: -9, nextBeatAt: 0, onBeat: 0,
     coach: makeMoveCoach(key), grabNear: 9, pullBest: { drop: 0, crunch: 0 },
-    beat: key === 'tiptoe', beatLen: key === 'tiptoe' ? jackBeat(difficulty.intensity) : 0, // v63: arm jacks keep a beat
+    beat: key === 'tiptoe' || key === 'twist', beatLen: key === 'tiptoe' ? jackBeat(difficulty.intensity) : key === 'twist' ? twistBeat(difficulty.intensity) : 0, // v63 arm jacks / v65 core twists keep a beat
   };
   if (key === 'chop') placeChop(st);
   if (st.round) { st.need = wallBallGoal(st.duration); st.coachPh = 0.3; }
@@ -1070,13 +1099,14 @@ function stationPoints(s) {
   if (s.key === 'press') return { ball: w(p.ball.position), ring: w(p.ring.position) };
   if (s.key === 'chop') return { orb: w(p.orb.position), hip: w(p.hip.position) };
   if (s.key === 'kettle') return { grip: w(p.home), top: w(p.bag.position) };
+  if (s.key === 'twist') return { core: w(p.core.position), gateL: w(p.gates[0].position), gateR: w(p.gates[1].position) };
   return { starL: w(p.stars[0].position), starR: w(p.stars[1].position) };
 }
 function stationRep(s, at, label) {
   s.reps++;
   // Wall-ball rounds: a rep within WALLBALL.onBeat s of a beat is ON THE BEAT (worth 1.5x).
   const beaty = s.round || s.beat;
-  const onBeat = beaty && s.arrived && Math.min(Math.abs(gameTime - s.beatAt), Math.abs(s.nextBeatAt - gameTime)) <= (s.round ? WALLBALL.onBeat : JACKS.onBeat);
+  const onBeat = beaty && s.arrived && Math.min(Math.abs(gameTime - s.beatAt), Math.abs(s.nextBeatAt - gameTime)) <= (s.round ? WALLBALL.onBeat : s.key === 'twist' ? TWIST.onBeat : JACKS.onBeat);
   if (onBeat) { s.onBeat++; label = s.round ? 'ON THE BEAT! ' : `ON THE BEAT! ${label}`; }
   logEvent('rep', { act: s.key, rep: s.reps, secs: +(gameTime - s.stageAt).toFixed(2), onBeat: beaty ? onBeat : undefined });
   attribution.record(s.key, gameTime);
@@ -1194,6 +1224,18 @@ function stationStep(s, xr, head) {
       if (r === 'swing') stationNag(s, 'Snap your hips - swing it faster!');
       s.stage = 0;
     } else if (r === 'late') { gaveUp(); s.stage = 0; stationNag(s, 'Swing it all the way up to the bag top!'); }
+  } else if (s.key === 'twist') {
+    // Core twist (v65): the held core follows your hands; reaching the lit gate is a twist, then the other gate lights.
+    const r = coreTwist(p.twist, { L, R, headY: hy, base: s.base, side: p.side });
+    s.stage = p.twist.held ? 1 : 0;
+    if (p.twist.held) p.core.position.lerp(stMid, 0.6); else p.core.position.lerp(p.home, 0.2);
+    if (r === 'twist' || r === 'tucked') {
+      p.flashAt = gameTime;
+      stationRep(s, g.localToWorld(p.gates[p.side < 0 ? 0 : 1].position.clone()), r === 'tucked' ? 'LOW TWIST! ' : 'TWIST! ');
+      if (r === 'tucked') score.score += 5; else if (s.reps === 2) stationNag(s, 'Sit lower into a half squat for LOW TWIST');
+      logEvent('twist', { tucked: r === 'tucked', side: p.side });
+      p.side = -p.side;
+    } else if (r === 'loose' && s.reps < s.need) stationNag(s, 'Keep both hands on the core');
   } else {
     // Arm jacks (v63): both fists down by your sides, then both up to their stars = a jack.
     const r = armJack(p.jack, { L, R, starL: p.stars[0].position, starR: p.stars[1].position, headY: hy, base: s.base });
@@ -1268,7 +1310,8 @@ function updateStations(dt, xr, head) {
       if (s.nextBeatAt === 0) s.nextBeatAt = gameTime + s.beatLen;
       if (gameTime >= s.nextBeatAt) { s.beatAt = s.nextBeatAt; s.nextBeatAt += s.beatLen; audio.sfx('bag'); }
       const pulse = 1 + 0.35 * Math.exp(-(gameTime - s.beatAt) * 7) + 0.4 * Math.exp(-(gameTime - s.p.flashAt) * 6);
-      for (const st of s.p.stars) st.scale.setScalar(pulse);
+      if (s.p.stars) for (const st of s.p.stars) st.scale.setScalar(pulse);
+      if (s.p.gates) s.p.gates.forEach((gt, i) => { const lit = (i ? 1 : -1) === s.p.side; gt.scale.set(lit ? pulse : 0.8, 1, lit ? pulse : 0.8); gt.material.opacity = lit ? 0.95 : 0.25; });
     }
     slideGuides(s);
     if (s.key === 'knee') s.p.kneeArrow.position.y = 0.42 + 0.06 * Math.sin(gameTime * 6);
@@ -1281,7 +1324,8 @@ function updateStations(dt, xr, head) {
     let what = { knee: s.stage ? 'PULL DOWN + KNEE UP!' : 'GRAB THE BAR', press: s.stage ? 'PRESS IT UP!' : 'SQUAT LOW',
       chop: s.p.moveAt != null ? 'OTHER SIDE...' : s.stage ? `CHOP ${TILT_WORD[s.p.tilt]}!` : `HANDS AT THE LIGHT  ·  ${TILT_WORD[s.p.tilt]}`,
       tiptoe: s.stage ? 'SWEEP UP TO BOTH STARS!' : 'ARMS DOWN BY YOUR SIDES',
-      kettle: s.stage ? 'SNAP YOUR HIPS - SWING UP!' : 'HINGE DOWN + GRAB IT LOW' }[s.key];
+      kettle: s.stage ? 'HAMMER SWING: SNAP YOUR HIPS - UP!' : 'HAMMER SWING: HINGE DOWN + GRAB IT LOW',
+      twist: s.stage ? `TWIST ${s.p.side < 0 ? 'LEFT' : 'RIGHT'}!  ·  ${s.reps}/${s.need}` : 'BOTH HANDS ON THE CORE  ·  HALF SQUAT' }[s.key]; // v65: named (Morty: it showed unnamed)
     // Rounds: one cue, the coach's, which flips with the beat (Morty: "SQUAT LOW" and "DRIVE UP + PRESS" fought).
     if (s.round) what = `${(s.coach?.text || what).replace('DRIVE UP + PRESS', 'DRIVE UP + PRESS!')}  ·  ${Math.ceil(Math.max(0, s.duration - s.held))}s`;
     if (!renderer.xr.isPresenting) what += '  ·  click = rep'; // desktop: say what the input is (Morty)
@@ -1341,12 +1385,20 @@ const MC_KETTLE_LOW = mcPose({ // hips back, chest forward, hands low between th
 });
 const MC_KETTLE_UP = mcPose({ head: [0, 1.62, -0.02], elL: [-0.12, 1.36, 0.3], elR: [0.12, 1.36, 0.3], haL: [-0.04, 1.36, 0.58], haR: [0.04, 1.36, 0.58] });
 const MC_JACK_UP = mcRaise(mcPose({ elL: [-0.36, 1.62, 0.04], elR: [0.36, 1.62, 0.04], haL: [-0.38, 1.94, 0.06], haR: [0.38, 1.94, 0.06] }), 0.04); // arms up and out, a little rise
+// A half squat: everything above the knees drops dy, the knees come forward, the feet stay on the floor.
+const mcSit = (pose, dy) => Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, k.startsWith('ankle') ? v : k.startsWith('knee') ? [v[0], v[1] - dy * 0.4, v[2] + 0.12] : [v[0], v[1] - dy, v[2]]]));
+const mcMirror = (pose) => Object.fromEntries(Object.entries(pose).map(([k, v]) => [k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k, [-v[0], v[1], v[2]]]));
+// v65 core twist: half squat, hands together at belly height, carried to one side (mirrored for the other).
+const MC_TWIST = mcSit(mcPose({ elL: [0.02, 1.08, 0.22], elR: [0.22, 1.1, 0.16], haL: [0.2, 0.98, 0.34], haR: [0.3, 0.98, 0.28] }), 0.12);
+const MC_TWIST_L = mcMirror(MC_TWIST);
+const MC_TWIST_MID = mcSit(mcPose({ elL: [-0.14, 1.08, 0.2], elR: [0.14, 1.08, 0.2], haL: [-0.05, 0.98, 0.36], haR: [0.05, 0.98, 0.36] }), 0.12);
 const MC_TOES = mcRaise(mcPose({ elR: [0.21, 1.72, 0.03], haR: [0.15, 1.98, 0.06] }), 0.09); // right hand up (mirrored for the left)
 const MOVE_COACH = { // [phase 0..1, pose, caption from here on]
   knee: { cycle: 2.2, prop: 'bar', frames: [[0, MC_KNEE_UP, 'GRAB THE BAR'], [0.3, MC_KNEE_UP], [0.55, MC_KNEE_PULL, 'PULL DOWN + KNEE UP'], [0.75, MC_KNEE_PULL, 'BACK UP TALL'], [1, MC_KNEE_UP]] },
   press: { cycle: 2.6, prop: 'ball', frames: [[0, MC_PRESS_HOLD, 'SQUAT LOW'], [0.12, MC_PRESS_HOLD], [0.4, MC_PRESS_SQUAT], [0.5, MC_PRESS_SQUAT, 'DRIVE UP + PRESS'], [0.7, MC_PRESS_UP], [0.82, MC_PRESS_UP, 'BRING IT DOWN'], [1, MC_PRESS_HOLD]] },
   chop: { cycle: 1.6, prop: 'orb', frames: [[0, MC_CHOP_HIGH, 'HANDS BY YOUR SHOULDER'], [0.3, MC_CHOP_HIGH], [0.5, MC_CHOP_LOW, 'SWING ACROSS THE TREE'], [0.7, MC_CHOP_LOW, 'WIND UP AGAIN'], [1, MC_CHOP_HIGH]] },
   kettle: { cycle: 1.5, prop: 'orb', frames: [[0, MC_KETTLE_LOW, 'HINGE + GRAB LOW'], [0.25, MC_KETTLE_LOW], [0.5, MC_KETTLE_UP, 'SNAP HIPS - SMASH'], [0.7, MC_KETTLE_UP], [1, MC_KETTLE_LOW]] },
+  twist: { cycle: 1.8, prop: 'orb', frames: [[0, MC_TWIST_MID, 'HOLD THE CORE  ·  SIT LOW'], [0.25, MC_TWIST, 'TWIST TO THE GATE'], [0.5, MC_TWIST_MID], [0.75, MC_TWIST_L, 'AND THE OTHER WAY'], [1, MC_TWIST_MID]] }, // v65
   tiptoe: { cycle: 1.4, prop: 'star', frames: [[0, MC_BASE, 'ARMS DOWN'], [0.15, MC_BASE], [0.5, MC_JACK_UP, 'UP TO BOTH STARS'], [0.65, MC_JACK_UP], [1, MC_BASE]] }, // v63 arm jacks
 };
 const mcFlip = (name) => (name.endsWith('L') ? name.slice(0, -1) + 'R' : name.endsWith('R') ? name.slice(0, -1) + 'L' : name);
@@ -1627,6 +1679,8 @@ let hitFlash = 0;       // red flash when a guard shot gets through
 let breathFrom = null, breathCue = null; // paced breathing while above the zone
 let zoneStreak = 0;     // seconds in the zone without dropping out (training only)
 let longestStreak = 0;
+let punchTimes = []; // v65: training seconds of each landed punch (punch rate on the end board)
+const PUNCH_ACTS = new Set(['jab', 'swing', 'low', 'power']);
 let streakFlash = 0;    // lane rails flare up at each streak milestone
 let trend = null, trendShown = null, trendFor = 0, projSmooth = null; // 'climbing' / 'easing' (heart catching up with effort)
 const eqMats = [0xff8a3d, 0xff4fa3].map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.5 }));
@@ -1676,6 +1730,7 @@ const trails = fists.map((f) => {
   return { f, mesh, mat };
 });
 const railZone = new THREE.Color(0xff7a1f);
+const paceGlowNow = new THREE.Color(0x3fd4ff), paceGlowTarget = new THREE.Color(); let paceGlowAmt = 0; // v65 pace colours
 const zoneSky = new THREE.Color(0x1a0e14); // warm dark sky while you're in the zone
 const trailDummy = new THREE.Object3D();
 function updateZoneWorld(rawDt, inZone, paused, head) {
@@ -1715,7 +1770,7 @@ function updateZoneWorld(rawDt, inZone, paused, head) {
     t.mesh.instanceMatrix.needsUpdate = true;
     t.mat.opacity = 0.75 * zoneAmt;
   }
-  railMat.emissive.copy(world.railGlow).lerp(railZone, zoneAmt);
+  railMat.emissive.copy(world.railGlow).lerp(paceGlowNow, 0.6 * paceGlowAmt).lerp(railZone, zoneAmt); // v65: rails glow the pace's colour
   streakFlash = Math.max(0, streakFlash - rawDt * 1.5);
   railMat.emissiveIntensity = 1 + 2.5 * streakFlash;
 }
@@ -2793,9 +2848,9 @@ function spawnCombo(head, standing, tpl) {
     const swing = kind === 'hook' ? (hand === 'left' ? 'right' : 'left') : kind === 'upper' ? 'up' : null;
     const activity = kind === 'low' ? 'low' : swing ? 'swing' : 'jab';
     const orb = spawnOrb(head, standing, activity, { x, y, hand, swing, behind: (snap + gap * i) * speed, combo: id });
-    if (tpl.nums) { const tag = new THREE.Sprite(numberMat(tpl.nums[i], hand)); tag.scale.setScalar(0.13); tag.position.set(0, orb.r + 0.1, 0); orb.group.add(tag); }
+    if (tpl.nums) { const tag = new THREE.Sprite(numberMat(tpl.nums[i], hand)); tag.scale.setScalar(0.16); tag.position.set(0, orb.r + 0.11, 0); orb.group.add(tag); }
   });
-  if (tpl.nums) { lastNumbers = tpl.name; logEvent('numbers', { combo: tpl.name, stance }); say(tpl.nums.join(' - ')); }
+  if (tpl.nums) { lastNumbers = tpl.name; logEvent('numbers', { combo: tpl.name, stance }); say(`${tpl.nums.join(' - ')}   (${tpl.nums.map((n) => ({ 1: 'jab', 2: 'cross', 3: 'hook', 4: 'hook', 5: 'upper', 6: 'upper' })[n]).join(' · ')})`); } // v65: names too
   else say(`COMBO  ${tpl.name.toUpperCase()}`);
   return true;
 }
@@ -2813,9 +2868,12 @@ function numberMat(n, hand) {
   if (numberMats[k]) return numberMats[k];
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.font = '900 104px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 14; g.strokeStyle = '#05080a'; g.strokeText(String(n), 64, 70);
-  g.fillStyle = hand === 'left' ? '#bfe3ff' : '#ffd2bd'; g.fillText(String(n), 64, 70);
+  g.font = '900 88px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 14; g.strokeStyle = '#05080a'; g.strokeText(String(n), 64, 52);
+  g.fillStyle = hand === 'left' ? '#bfe3ff' : '#ffd2bd'; g.fillText(String(n), 64, 52);
+  // v65 (Morty: "no legend - a new player cannot tell what 5 or 6 means"): the punch's name under the number.
+  const word = { 1: 'JAB', 2: 'CROSS', 3: 'HOOK', 4: 'HOOK', 5: 'UPPER', 6: 'UPPER' }[n] || '';
+  g.font = '900 30px system-ui, sans-serif'; g.lineWidth = 8; g.strokeText(word, 64, 108, 124); g.fillText(word, 64, 108, 124);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   return (numberMats[k] = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
 }
@@ -3175,6 +3233,7 @@ let popNext = 0;
 function popText(text, pos, color = '#ffc04d', lift = 0.12) {
   if (!text) return;
   const p = pops[popNext]; popNext = (popNext + 1) % pops.length;
+  for (const q of pops) if (q !== p && q.mesh.visible) q.age = Math.max(q.age, 0.65); // v65 (Morty: popups stacked 2-3 deep over the BPM)
   const g = p.canvas.getContext('2d');
   g.clearRect(0, 0, 512, 128);
   g.font = '800 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -3191,7 +3250,7 @@ function updatePop(rawDt) {
   for (const p of pops) {
     if (!p.mesh.visible) continue;
     p.age += rawDt;
-    p.mesh.position.y += rawDt * 0.35;
+    p.mesh.position.y += rawDt * 0.25; // v65: rises less (was 0.35 m/s)
     p.mat.opacity = Math.max(0, 1 - p.age / 0.9);
     p.mesh.lookAt(camTmp);
     if (p.age > 0.9) p.mesh.visible = false;
@@ -3286,6 +3345,8 @@ function tryHit(orb, fist, hand = fist?.hand, speed = fist ? fist.speed : 3) {
   // with a bigger boom, so you throw from the shoulder instead of flicking.
   const tier = punchMode && fist && !orb.power ? hitTier(punchPower(speed, travel)) : null;
   if (tier === 'heavy') { bonus *= HEAVY_BONUS; label = `HEAVY! ${label}`; score.heavy++; if (Math.random() < 0.3) coach.line('heavy', 3); }
+  if (tier) chainStep(tier);
+  if (tier && chain.lit) { bonus *= HEAVY_CHAIN.mult; if (tier === 'heavy') label = `CHAIN ${chain.n}! ${label.replace('HEAVY! ', '')}`; }
   if (tier) { score.powerSum += punchPower(speed, travel); score.powerN++; }
   pulse(fist, 0.35 + 0.65 * power, 30 + 60 * power);
   popText(score.hit(bonus, label), orb.group.position, label ? '#ffffff' : HAND_CSS[orb.hand]);
@@ -3293,6 +3354,7 @@ function tryHit(orb, fist, hand = fist?.hand, speed = fist ? fist.speed : 3) {
   repQuality = tier ? BOSS.quality[tier] ?? 1 : 1;
   if (tier) formCue(tier);
   attribution.record(orb.activity, gameTime);
+  if (controller.phase === Phase.Training && PUNCH_ACTS.has(orb.activity)) punchTimes.push(controller.phaseElapsedSeconds);
   if (orb.combo) comboResult(orb, true);
   // Hit feel: the orb freezes and flashes white for a split second, then shatters along your punch.
   orb.dying = 0.035;
@@ -3347,6 +3409,8 @@ let lastSummary = null;
 
 function finishWorkout() {
   const w = summarizeWorkout(sessionLog);
+  const ps = punchStats(punchTimes, w.trainingSeconds);
+  Object.assign(w, { punches: ps.n, ppm: ps.perMin, bestPpm: ps.bestMin });
   Object.assign(w, { score: score.score, streak: Math.min(Math.floor(longestStreak), w.inZoneSeconds), reactor: reactor.level, combo: score.best, kcal: Math.round(kcal) });
   // Personal bests only count workouts driven mostly by your real heart rate (not the simulator).
   w.real = w.trainingSeconds > 0 && realHrSeconds >= 0.5 * w.trainingSeconds;
@@ -3532,7 +3596,7 @@ function drawSummary(w, records) {
   stat('Avg / peak', `${w.avgBpm || '--'} / ${w.peakBpm || '--'}`, 400, 380, false);
   stat('Longest streak', mmss(w.streak), 640, 380, isNew('streak'));
   if (w.recovery != null) stat('1-min recovery', `-${w.recovery} BPM`, 830, 380, false, 170); // v57: HR drop in the first minute of cool-down
-  stat('Score', String(w.score), 48, 490, isNew('score'));
+  stat(w.punches ? 'Score · punches a minute' : 'Score', w.punches ? `${w.score} · ${w.ppm}` : String(w.score), 48, 490, isNew('score')); // v65: punch rate (best minute in the line below)
   stat('Calories · punch power', `${w.kcal} kcal · ${score.powerPct()}%`, 400, 490, false, 225); // v57: average hit power (heavy hits raise it)
   // Your top 3 heart-raising moves (learned), with bars: BPM added per 10 reps/min, and reps today.
   const rank = attribution.ranking().slice(0, 3);
@@ -3554,7 +3618,8 @@ function drawSummary(w, records) {
     ? `Test: slams ${tstat.slamHits}/${tstat.slams} · guards ${score.blocks}/${score.blocks + score.guardsMissed} · walls hit ${score.wallHits}/${score.wallHits + score.dodges} · bombs hit ${score.bombHits}/${score.bombHits + score.bombDodges} · above zone ${mmss(tstat.aboveSec)} · stuck sensor ${mmss(tstat.flatSec)} · notes ${tstat.notes.length}`
     : '';
   const bestLine = report ? '' : bests ? `Bests: ${bests.pct}% in zone · ${mmss(bests.streak)} streak · ${bests.score} points · ${bests.workouts} workout${bests.workouts === 1 ? '' : 's'}` : '';
-  g.fillText(report || [w.weekText || bestLine, paceEndLine(), short].filter(Boolean).join('  ·  '), W / 2, 600, W - 60);
+  const punchLine = w.punches ? `${w.punches} punches, best minute ${w.bestPpm || '--'}${chain.best >= HEAVY_CHAIN.start ? `, heavy chain ${chain.best}` : ''}` : '';
+  g.fillText(report || [w.weekText || bestLine, paceEndLine(), punchLine, short].filter(Boolean).join('  ·  '), W / 2, 600, W - 60);
   sumTex.needsUpdate = true;
 }
 
@@ -3907,7 +3972,7 @@ const options = new OptionsPanel({
       case 'note-slam': case 'note-guard': case 'note-fast': case 'note-great': addNote(NOTE_LABEL[id]); options.toggle(false); break;
       case 'test-guard': case 'test-sweep': case 'test-combo': case 'test-shift': case 'test-hammer':
       case 'test-heavy': case 'test-sled': case 'test-barrage': case 'test-bag': case 'test-ropes': case 'test-wall':
-      case 'test-knee': case 'test-press': case 'test-chop': case 'test-tiptoe': case 'test-kettle': case 'test-charge': case 'test-boss': testMove(id.slice(5)); options.toggle(false); break;
+      case 'test-knee': case 'test-press': case 'test-chop': case 'test-tiptoe': case 'test-kettle': case 'test-twist': case 'test-charge': case 'test-boss': testMove(id.slice(5)); options.toggle(false); break;
       case 'end': endPressed(); options.toggle(false); break;
       case 'save': saveWorkoutData(); break;
       case 'close': options.toggle(false); break;
@@ -3950,7 +4015,7 @@ function buildMovesUI() {
     </div>
     ${group('Orbs', ['jab', 'low', 'swing', 'hammer', 'power', 'pair', 'guard', 'trace', 'sweep'])}
     ${group('Workout plan', ['program', 'blocks', 'acts', 'boss'])}
-    ${group('Whole-body moves', ['knee', 'press', 'chop', 'tiptoe', 'kettle', 'charge'])}
+    ${group('Whole-body moves', ['knee', 'press', 'chop', 'tiptoe', 'kettle', 'twist', 'charge'])}
     ${group('Bursts (when you\'re stuck below your zone)', ['bag', 'ropes', 'heavy', 'sled', 'barrage'])}
     ${group('Walls & footwork', ['duck', 'squatSide', 'pose', 'lean', 'pillar', 'shift'])}
     <div class="muted" id="movesNote" style="font-size:12px"></div>`;
@@ -4686,6 +4751,7 @@ function frame(time) {
     updateBombs(gdt, head);
     updateStations(gdt, xr, head);
   }
+  updateChainGlow();
   updateShards(rawDt);
   updatePop(rawDt);
 
@@ -4715,6 +4781,7 @@ function frame(time) {
     if (orbs[i] === o && !o.dying && o.group.position.z > o.passZ) {
       score.miss(); audio.sfx('miss'); // a missed orb is not a rep: the model only learns from what you did
       logEvent('miss', { act: o.activity });
+      if (PUNCH_ACTS.has(o.activity) && chain.n) chainStep('miss');
       if (o.combo) comboResult(o, false);
       removeOrb(o);
     }
@@ -4783,7 +4850,12 @@ function frame(time) {
   updateReactor(gdt, rawDt, controller.phase === Phase.Finished ? 'NoSignal' : controller.status, !paused && controller.phase !== Phase.Finished && controller.phase !== Phase.WarmUp);
   world.update(rawDt);
   // The act's tint over the world's own sky (in the classic grid world the act tint is the whole sky, as before).
-  if (actNow() && controller.phase === Phase.Training) actSkyTarget.set(ACTS[actNow()].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.6);
+  // v65: with pace blocks the sky and rails take the block's colour instead (from halfway through the heads-up).
+  const look = controller.phase === Phase.Training ? paceLookAt(controller.pacePlan, controller.phaseElapsedSeconds) : null;
+  if (look) { paceGlowTarget.set(PACES[look].glow); paceGlowNow.lerp(paceGlowTarget, 1 - Math.exp(-rawDt / 3)); paceGlowAmt = Math.min(1, paceGlowAmt + rawDt / 3); }
+  else paceGlowAmt = Math.max(0, paceGlowAmt - rawDt / 3);
+  if (look) actSkyTarget.set(PACES[look].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.45);
+  else if (actNow() && controller.phase === Phase.Training) actSkyTarget.set(ACTS[actNow()].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.6);
   else actSkyTarget.copy(world.sky);
   actSkyNow.lerp(actSkyTarget, 1 - Math.exp(-rawDt / 3)); // ~3 s fade into each act's sky
   const zc = skyTmp.set(ZONE_COLOR[controller.phase === Phase.Finished ? 'NoSignal' : controller.status]).multiplyScalar(0.03 * (1 - 0.5 * zoneAmt)).add(actSkyNow).lerp(zoneSky, 0.5 * zoneAmt);
