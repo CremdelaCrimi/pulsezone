@@ -235,3 +235,9 @@ Checks: 9 suites pass (old height tests updated to the scaled rule), emulator at
 
 ## v73 (2026-12-11)
 - Found on the live sign-in: Pulsoid requires the player to have a BRO plan to authorize any third-party app (consent page: "BRO plan is required for this action"). The Pulsoid card now says so. Sign-in redirect and client id verified working up to that screen.
+
+## v74 (2026-12-11): Morty's top 3 from the v69/v70 playtest
+- Scoreboard on top: the HUD ignores depth and draws last (renderOrder 1000), so no trunk, bag, bar, shard or popup can cover the heart rate or score. Coach captions moved to the coach's feet.
+- Coach figures act out the moves: captions start when their motion starts (no more "ARMS DOWN" over raised arms); hinge and knee moves are shown side-on; the core twist turns the shoulders and sits deeper; the sled coach tucks deep; the coach's hands are in your hand colours; a little bigger and nearer. The lit core-twist gate is now gold and bigger.
+- Pace blocks have a look and a sound: the block's sky wins over the world's; particles tint to the block colour and speed up (All out 2.8x) or slow down (Recover 0.45x); Recover drops kick, clap and hats (pad, bass, heartbeat only), Push and All out run the busy hats.
+- Variety: move families (walls, ropes, stations, bursts, squats, hammer) - 2 of the last 5 picks from one family holds the rest of it back (x0.15). Coach phrases: 8 new lines (Zira clips), and none of the last two variants repeats.

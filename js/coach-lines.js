@@ -7,10 +7,10 @@
 /** Phrase bank: coach.line(key) says one of the lines (never the same one twice in a row). */
 export const PHRASES = {
   // ---- v57 bank, unchanged
-  zoneIn: ['In the zone. Hold this pace.', 'That\'s it, you\'re in. Keep it smooth.', 'Locked in. Stay right there.'],
-  below: ['Heart rate\'s dropping. Pick it up.', 'Bring it back up. Bigger moves.', 'Push a little harder.'],
-  above: ['Ease off. Let it settle.', 'Lighter now. Breathe.', 'Back it down a touch.'],
-  climbing: ['Heart rate\'s climbing. Keep going.', 'It\'s rising. Hold this.'],
+  zoneIn: ['In the zone. Hold this pace.', 'That\'s it, you\'re in. Keep it smooth.', 'Locked in. Stay right there.', 'Right on target. Keep that rhythm.', 'Good. This is your pace.'],
+  below: ['Heart rate\'s dropping. Pick it up.', 'Bring it back up. Bigger moves.', 'Push a little harder.', 'Sit lower, reach higher.', 'More legs. Let\'s go.'],
+  above: ['Ease off. Let it settle.', 'Lighter now. Breathe.', 'Back it down a touch.', 'Smaller moves for a bit.', 'Slow your breathing. Stay loose.'],
+  climbing: ['Heart rate\'s climbing. Keep going.', 'It\'s rising. Hold this.', 'On the way up. Stay with it.'],
   charge: ['Charge! Thirty seconds, all out.', 'Everything you\'ve got. Thirty seconds.'],
   coast: ['Coast. Light moves, let it rise.', 'Ease off and let your heart catch up.'],
   landingPerfect: ['Perfect landing. Right in the zone.', 'Nailed it. Right where we wanted.'],
@@ -20,7 +20,7 @@ export const PHRASES = {
   streak30: ['Thirty seconds in the zone. Keep it rolling.'],
   streak60: ['One full minute in the zone. Beautiful.'],
   streak120: ['Two minutes in the zone. That\'s the workout.'],
-  heavy: ['Heavy hit!', 'Big one!', 'That\'s power.'],
+  heavy: ['Heavy hit!', 'Big one!', 'That\'s power.', 'Crushed it!'],
   pose: ['Hold the shape.', 'Hold it... hold it.'],
   finale: ['Last act. Empty the tank.'],
   last30: ['Thirty seconds left. Finish strong.'],

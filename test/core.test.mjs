@@ -4,7 +4,7 @@ import {
   SimulatedHeart, SimulatedPlayer, RemoteHeartSource, ZoneController, Phase, Zone,
   evaluateDifficulty, parseHeartRateMeasurement, wallPolygon, wallHitsHead, pickWallType, planOrb, swingMatches, heatLook,
   ACTIVITY_KEYS, chooseActivity, wallTypeFor, ChallengeBoost, boostDifficulty, HeartRateAttribution, musicTempo, mulberry32,
-  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, paceMusic, lowPunchY, LOW_PUNCH, bodyScale, varietyFactor, chooseActivity as choose69, ACTIVITIES as ACTS69, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
+  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, paceMusic, lowPunchY, LOW_PUNCH, bodyScale, varietyFactor, MOVE_FAMILY, FAMILY_HOLD, chooseActivity as choose69, ACTIVITIES as ACTS69, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
   GUARD_ZONES, GUARD_SEQ_GAP, guardZonesFor, guardCovers, kcalPerMinute,
   ropeTier, ROPE_TIER_MULT, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX,
   STATIONS, STATION_STOP, chopSwing, TREE_CHOP, SLALOM, slalomCount, barrageVolleys, BOMB_VOLLEY, kneeGrab, kneePulled, pressLoaded, pressDone, chopGrab, chopDone, tiptoeReached, tiptoeHeight,
@@ -944,6 +944,14 @@ console.log('\n== v56: tree chop, slalom, duck-and-weave missiles');
   check(at(-0.33, base + 0.34, 0.33, base + 0.34, base + 0.04) === 'toes', 'up on your toes at the top: a toes jack');
   check(jackHeight(0.45) < 0.45 && jackHeight(2) === 0.5 && jackHeight(0) === 0.22 && jackBeat(0) > jackBeat(1), 'jack stars sit within a flat-footed reach; the beat quickens with intensity');
   check(ST.tiptoe.reps === 5, 'arm jacks: 5 per station');
+}
+
+{ // v74 move families: 2 of the last 5 from one family holds the rest of it back
+  const fresh = varietyFactor('kettle', {});
+  check(MOVE_FAMILY.kettle === 'station' && MOVE_FAMILY.ropes === 'rope', 'families: stations and ropes');
+  check(Math.abs(varietyFactor('kettle', { recent: ['jab', 'knee', 'low', 'chop', 'jab'] }) - fresh * FAMILY_HOLD) < 1e-9, 'two stations in the last 5: a third is held back');
+  check(varietyFactor('kettle', { recent: ['jab', 'knee', 'low', 'jab', 'jab', 'chop'] }) === fresh, 'only the last 5 count');
+  check(varietyFactor('jab', { recent: ['jab', 'jab', 'jab'] }) === 1, 'jabs are never held back');
 }
 
 console.log(failures ? `\n${failures} CHECK(S) FAILED` : '\nALL CHECKS PASSED');

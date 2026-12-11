@@ -6,7 +6,7 @@
 //
 // The synth plays one of several music sets (MUSIC_SETS), so different days sound different.
 
-import { musicTempo, songTone, breakdownDue, BREAKDOWN_BARS, BREAKDOWN_EVERY } from './core.js?v73';
+import { musicTempo, songTone, breakdownDue, BREAKDOWN_BARS, BREAKDOWN_EVERY } from './core.js?v74';
 
 const deepFreeze = (o) => {
   Object.values(o).forEach((v) => { if (v && typeof v === 'object') deepFreeze(v); });
@@ -494,9 +494,16 @@ export class AudioEngine {
    * One sixteenth of the current music set. The layer rules below are the same for every set (and
    * are exactly what the synth always did); the set supplies the notes, the patterns and the sounds.
    */
+  /**
+   * v74 (Morty: "dynamic layering before more sets"): Recover strips the drums to pad, bass and the
+   * heartbeat; Push and All out run the busy hats all the time. null / 'base' = the set as written.
+   */
+  setPaceLayer(pace) { this.paceLayer = pace || null; }
+
   playStep(step, t, sixteenth) {
     const s = this.state;
     const k = this.smoothIntensity;
+    const calm = this.paceLayer === 'recover', drive = this.paceLayer === 'push' || this.paceLayer === 'allout';
     const set = MUSIC_SETS[this.setKey], gain = set.gain;
     const inStep = step % 16;             // position in the bar
     const bar = Math.floor(step / 16) - this.setBar; // bars since this set came in
@@ -509,12 +516,12 @@ export class AudioEngine {
 
     // Kick: the set's full pattern (four on the floor in most), a lighter one when easy, off during the safety brake.
     const kick = KICK_HIT[(k > 0.2 ? set.kick.full : set.kick.easy)[inStep]];
-    if (!brake && kick) this.kick(at, (0.7 + 0.3 * k) * kick * gain.kick, set.kick);
+    if (!brake && !calm && kick) this.kick(at, (0.7 + 0.3 * k) * kick * gain.kick, set.kick);
     // Clap on the backbeats (2 and 4).
-    if (!brake && k > 0.3 && set.clap.steps[inStep] === 'x') this.clap(at, 0.35 * gain.clap, set.clap);
+    if (!brake && !calm && k > 0.3 && set.clap.steps[inStep] === 'x') this.clap(at, 0.35 * gain.clap, set.clap);
     // Hats: the base pattern, then the busy one when it's hard or you're above the zone.
-    const hat = HAT_HIT[(k > 0.6 || s.status === 'Above' ? set.hat.busy : set.hat.base)[inStep]];
-    if (!brake && k > 0.2 && hat) this.hat(at, hat * gain.hat, set.hat);
+    const hat = HAT_HIT[(drive || k > 0.6 || s.status === 'Above' ? set.hat.busy : set.hat.base)[inStep]];
+    if (!brake && !calm && k > 0.2 && hat) this.hat(at, hat * gain.hat, set.hat);
     // Bass: one long note a bar when easy, the set's driving line when harder.
     const line = k > 0.15 ? set.bass.drive : set.bass.easy;
     const note = line.steps[inStep];

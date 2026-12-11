@@ -7,7 +7,7 @@
 // Voice packs (v59): a second clip bank (assets/voice-eleven, ElevenLabs placeholder takes) layered
 // over the Windows one. A line the pack doesn't have plays from the Windows bank, so a pack can be
 // partial. Board: Sound row -> voice name.
-import { PHRASES, CUES, cueId, PRELOAD } from './coach-lines.js?v73';
+import { PHRASES, CUES, cueId, PRELOAD } from './coach-lines.js?v74';
 
 const GAP = { 1: 1.0, 2: 3.5, 3: 6 }; // seconds between lines by tier (1 = do this now, 2 = news, 3 = praise)
 const CUE_SET = new Set(CUES);
@@ -121,9 +121,11 @@ export class VoiceCoach {
   line(key, tier = 2, now = performance.now() / 1000) {
     const list = PHRASES[key];
     if (!list) return false;
-    let i = Math.floor(Math.random() * list.length);
-    if (list.length > 1 && i === this.lastIdx[key]) i = (i + 1) % list.length;
-    this.lastIdx[key] = i;
+    // v74 (Morty: the lines looped): never one of the last two said for this key, when there are enough.
+    const recent = this.lastIdx[key] || [];
+    const fresh = list.map((_, n) => n).filter((n) => !recent.slice(0, list.length > 2 ? 2 : 1).includes(n));
+    const i = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : 0;
+    this.lastIdx[key] = [i, ...recent].slice(0, 2);
     return this.speak(`${key}.${i}`, list[i], tier, now);
   }
 

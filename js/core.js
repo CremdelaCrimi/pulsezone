@@ -717,6 +717,18 @@ export const ACTIVITY_KEYS = ACTIVITIES.map((a) => a.key);
  */
 export const VARIETY = Object.freeze({ recent: [0.1, 0.35, 0.65], recentBig: [0.05, 0.35, 0.65], bigFade: 0.55, smallFade: 0.9, fresh: 1.6 });
 const BIG_KINDS = new Set(['station', 'burst', 'dodge', 'wall']);
+/**
+ * v74 move families (Morty: the second half cycled ropes / hammer / knee drive / sled): a family
+ * that already filled 2 of the last 5 picks is held back hard until something else has had a turn.
+ */
+export const MOVE_FAMILY = Object.freeze({
+  duck: 'wall', lateral: 'wall', squatSide: 'wall', pose: 'wall',
+  trace: 'rope', sweep: 'rope', ropes: 'rope',
+  knee: 'station', press: 'station', chop: 'station', tiptoe: 'station', twist: 'station', kettle: 'station',
+  bag: 'burst', heavy: 'burst', sled: 'burst', barrage: 'burst',
+  low: 'squat', pair: 'squat', hammer: 'hammer',
+});
+export const FAMILY_WINDOW = 5, FAMILY_MAX = 2, FAMILY_HOLD = 0.15;
 export function varietyFactor(key, { recent = [], counts = {} } = {}) {
   if (key === 'jab') return 1;
   const a = ACTIVITIES.find((x) => x.key === key);
@@ -726,6 +738,8 @@ export function varietyFactor(key, { recent = [], counts = {} } = {}) {
   if (at >= 0 && at < 3) f *= (big ? VARIETY.recentBig : VARIETY.recent)[at];
   const n = counts[key] || 0;
   f *= n === 0 ? VARIETY.fresh : (big ? VARIETY.bigFade : VARIETY.smallFade) ** n;
+  const fam = MOVE_FAMILY[key];
+  if (fam && recent.slice(0, FAMILY_WINDOW).filter((k) => MOVE_FAMILY[k] === fam).length >= FAMILY_MAX) f *= FAMILY_HOLD;
   return f;
 }
 

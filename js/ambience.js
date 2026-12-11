@@ -127,8 +127,24 @@ export class Ambience {
    * Every frame. t: game time (s), dt: frame time (s), beat: 0..1 through the current beat,
    * zone: 0..1 how in-zone you are, at: where you stand (x, z; the world centres on you).
    */
+  /** v74: tint the particles toward a pace block's colour and speed them up or slow them down (null = the world's own). */
+  setPace(colour, speed = 1) {
+    if (!this.paceTint) { this.paceTint = new THREE.Color(); this.paceAmt = 0; this.speedNow = 1; this.mixed = new THREE.Color(); }
+    this.paceWant = colour == null ? 0 : 0.75;
+    if (colour != null) this.paceTint.setHex(colour);
+    this.speedWant = speed;
+  }
+
   update(t, dt, beat = 0, zone = 0, at = null) {
     dt = dt > 0 ? Math.min(dt, 0.1) : 0;
+    let base = this.base, spd = 1;
+    if (this.paceTint) {
+      const k = 1 - Math.exp(-dt / 2.5);
+      this.paceAmt += ((this.paceWant || 0) - this.paceAmt) * k;
+      this.speedNow += ((this.speedWant || 1) - this.speedNow) * k;
+      base = this.mixed.copy(this.base).lerp(this.paceTint, this.paceAmt);
+      spd = this.speedNow;
+    }
     if (at) this.group.position.set(at.x, 0, at.z);
     const a = this.a;
     if (a) {
@@ -142,12 +158,12 @@ export class Ambience {
         const ph = this.seed[s + 2], k = this.seed[s + 3];
         let y = this.pos[j + 1];
         const sway = Math.sin(t * 0.6 * k + ph);
-        if (a.motion === 'rise') y += a.speed * k * dt;
-        else if (a.motion === 'fall') y -= a.speed * k * dt;
+        if (a.motion === 'rise') y += a.speed * spd * k * dt;
+        else if (a.motion === 'fall') y -= a.speed * spd * k * dt;
         else y += 0.15 * Math.sin(t * 0.4 * k + ph) * dt;
         if (y > a.y[1]) y -= yr; else if (y < a.y[0]) y += yr;
         // Wander round the circle a little, never into the clear cone.
-        bear += (a.speed * 0.02 * sway * dt) / Math.max(1, r) * 10;
+        bear += (a.speed * spd * 0.02 * sway * dt) / Math.max(1, r) * 10;
         const c = CLEAR_AHEAD * RAD;
         if (bear < c) bear = c; else if (bear > TAU - c) bear = TAU - c;
         this.seed[s] = bear;
@@ -158,7 +174,7 @@ export class Ambience {
         if (a.motion === 'blink') lum = Math.max(0, Math.sin(t * 0.9 * k + ph)) ** 6;
         if (a.motion === 'rise') lum *= Math.min(1, (a.y[1] - y) / (0.25 * yr), (y - a.y[0]) / (0.08 * yr) + 0.2);
         const L = bright * lum;
-        this.col[j] = this.base.r * L; this.col[j + 1] = this.base.g * L; this.col[j + 2] = this.base.b * L;
+        this.col[j] = base.r * L; this.col[j + 1] = base.g * L; this.col[j + 2] = base.b * L;
       }
       this.geo.attributes.position.needsUpdate = true;
       this.geo.attributes.color.needsUpdate = true;

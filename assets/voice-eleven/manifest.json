@@ -4,7 +4,7 @@
   "sampleRate": 48000,
   "kbps": 48,
   "settings": "two long takes (FitBit Game/voice-takes/take1.mp3, take2.mp3) cut at the pauses; lines that could not be placed for certain are left out and play from assets/voice",
-  "missing": ["powerPraise.1","powerPraise.2","levelUp.2","badge.0","cue.ride-the-rope","cue.both-hands-on-the-ropes","cue.keep-your-hand-inside-the-ring-as-the","cue.one-hand-on-each-rope-follow-the-rings","cue.left-step-back-to-the-centre","cue.step-back-to-the-centre-right","cue.step-right-right","cue.left-step-left"],
+  "missing": ["zoneIn.3","zoneIn.4","below.3","below.4","above.3","above.4","climbing.2","heavy.3","powerPraise.1","powerPraise.2","levelUp.2","badge.0","cue.ride-the-rope","cue.both-hands-on-the-ropes","cue.keep-your-hand-inside-the-ring-as-the","cue.one-hand-on-each-rope-follow-the-rings","cue.left-step-back-to-the-centre","cue.step-back-to-the-centre-right","cue.step-right-right","cue.left-step-left"],
   "clips": {
     "zoneIn.0": {"file":"zoneIn.0.mp3","text":"In the zone. Hold this pace.","ms":1860},
     "zoneIn.1": {"file":"zoneIn.1.mp3","text":"That's it, you're in. Keep it smooth.","ms":1950},

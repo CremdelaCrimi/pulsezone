@@ -3,7 +3,7 @@
 // how to do it; trigger switches it on or off. Opens when you enter VR (the workout waits), and from
 // the board (Pick moves). Gio: "a nice choose-the-workout-types ... when you aim at it, a quick
 // video of the move as reference before starting".
-import { MOVE_FIGS, drawFigure } from './movefig.js?v73';
+import { MOVE_FIGS, drawFigure } from './movefig.js?v74';
 // v62 (Gio: "very blurry and goes left and right"): drawn at 2x resolution with anisotropic filtering,
 // 7 columns (room for the hammer swing), and game.js keeps it anchored where it opened.
 

@@ -17,21 +17,21 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v73';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v73';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v73';
-import { BossView } from './bossview.js?v73';
-import { WorldView } from './worlds.js?v73';
-import { Ambience } from './ambience.js?v73'; // v68: particles + fireworks
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v73';
+} from './core.js?v74';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v74';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v74';
+import { BossView } from './bossview.js?v74';
+import { WorldView } from './worlds.js?v74';
+import { Ambience } from './ambience.js?v74'; // v68: particles + fireworks
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v74';
 import { HostLink } from './link.js?v9';
-import { PulsoidLink, pulsoidClientId, tokenFromInput } from './pulsoid.js?v73';
-import { AudioEngine, MUSIC_SETS } from './audio.js?v73';
+import { PulsoidLink, pulsoidClientId, tokenFromInput } from './pulsoid.js?v74';
+import { AudioEngine, MUSIC_SETS } from './audio.js?v74';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v73';
-import { loadTuning, createDevPanel } from './dev.js?v73';
-import { KneeLab } from './kneelab.js?v73';
-import { MovePicker } from './movepicker.js?v73';
+import { OptionsPanel } from './options.js?v74';
+import { loadTuning, createDevPanel } from './dev.js?v74';
+import { KneeLab } from './kneelab.js?v74';
+import { MovePicker } from './movepicker.js?v74';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -759,7 +759,7 @@ let queuedActivity = null, queuedFor = 0;
 // v69: what the picker has sent this workout, for variety (most recent first; counts per key).
 let recentPicks = [], pickCounts = {};
 function notePick(key) {
-  recentPicks.unshift(key); if (recentPicks.length > 3) recentPicks.length = 3;
+  recentPicks.unshift(key); if (recentPicks.length > 5) recentPicks.length = 5; // v74: 5 for the family rule
   pickCounts[key] = (pickCounts[key] || 0) + 1;
 }
 let shiftPlan = null, shiftReadyAt = 0, shiftSaid = '';      // side shift (footwork) window, in arrival time
@@ -1365,7 +1365,7 @@ function updateStations(dt, xr, head) {
       if (gameTime >= s.nextBeatAt) { s.beatAt = s.nextBeatAt; s.nextBeatAt += s.beatLen; audio.sfx('bag'); }
       const pulse = 1 + 0.35 * Math.exp(-(gameTime - s.beatAt) * 7) + 0.4 * Math.exp(-(gameTime - s.p.flashAt) * 6);
       if (s.p.stars) for (const st of s.p.stars) st.scale.setScalar(pulse);
-      if (s.p.gates) s.p.gates.forEach((gt, i) => { const lit = (i ? 1 : -1) === s.p.side; gt.scale.set(lit ? pulse : 0.8, 1, lit ? pulse : 0.8); gt.material.opacity = lit ? 0.95 : 0.25; });
+      if (s.p.gates) s.p.gates.forEach((gt, i) => { const lit = (i ? 1 : -1) === s.p.side; gt.scale.set(lit ? pulse * 1.6 : 0.7, lit ? 1.25 : 1, lit ? pulse * 1.6 : 0.7); gt.material.opacity = lit ? 1 : 0.12; gt.material.color.setHex(lit ? 0xffe066 : 0x4fd1c5); }); // v74: the lit gate is gold and bigger (Morty: neither visibly lit)
     }
     slideGuides(s);
     if (s.key === 'knee') s.p.kneeArrow.position.y = 0.42 + 0.06 * Math.sin(gameTime * 6);
@@ -1443,17 +1443,19 @@ const MC_JACK_UP = mcRaise(mcPose({ elL: [-0.36, 1.62, 0.04], elR: [0.36, 1.62, 
 const mcSit = (pose, dy) => Object.fromEntries(Object.entries(pose).map(([k, v]) => [k, k.startsWith('ankle') ? v : k.startsWith('knee') ? [v[0], v[1] - dy * 0.4, v[2] + 0.12] : [v[0], v[1] - dy, v[2]]]));
 const mcMirror = (pose) => Object.fromEntries(Object.entries(pose).map(([k, v]) => [k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k, [-v[0], v[1], v[2]]]));
 // v65 core twist: half squat, hands together at belly height, carried to one side (mirrored for the other).
-const MC_TWIST = mcSit(mcPose({ elL: [0.02, 1.08, 0.22], elR: [0.22, 1.1, 0.16], haL: [0.2, 0.98, 0.34], haR: [0.3, 0.98, 0.28] }), 0.12);
+const MC_TWIST = mcSit(mcPose({ head: [0.03, 1.62, 0.02], shL: [-0.12, 1.42, 0.14], shR: [0.16, 1.42, -0.12], elL: [0.06, 1.12, 0.3], elR: [0.36, 1.12, 0.06], haL: [0.34, 1.0, 0.32], haR: [0.44, 1.0, 0.18] }), 0.22); // v74: shoulders turn, deeper sit (Morty: it never twisted)
 const MC_TWIST_L = mcMirror(MC_TWIST);
-const MC_TWIST_MID = mcSit(mcPose({ elL: [-0.14, 1.08, 0.2], elR: [0.14, 1.08, 0.2], haL: [-0.05, 0.98, 0.36], haR: [0.05, 0.98, 0.36] }), 0.12);
+const MC_TWIST_MID = mcSit(mcPose({ elL: [-0.14, 1.08, 0.2], elR: [0.14, 1.08, 0.2], haL: [-0.05, 0.98, 0.36], haR: [0.05, 0.98, 0.36] }), 0.22);
 const MC_TOES = mcRaise(mcPose({ elR: [0.21, 1.72, 0.03], haR: [0.15, 1.98, 0.06] }), 0.09); // right hand up (mirrored for the left)
 const MOVE_COACH = { // [phase 0..1, pose, caption from here on]
-  knee: { cycle: 2.2, prop: 'bar', frames: [[0, MC_KNEE_UP, 'GRAB THE BAR'], [0.3, MC_KNEE_UP], [0.55, MC_KNEE_PULL, 'PULL DOWN + KNEE UP'], [0.75, MC_KNEE_PULL, 'BACK UP TALL'], [1, MC_KNEE_UP]] },
-  press: { cycle: 2.6, prop: 'ball', frames: [[0, MC_PRESS_HOLD, 'SQUAT LOW'], [0.12, MC_PRESS_HOLD], [0.4, MC_PRESS_SQUAT], [0.5, MC_PRESS_SQUAT, 'DRIVE UP + PRESS'], [0.7, MC_PRESS_UP], [0.82, MC_PRESS_UP, 'BRING IT DOWN'], [1, MC_PRESS_HOLD]] },
-  chop: { cycle: 1.6, prop: 'orb', frames: [[0, MC_CHOP_HIGH, 'HANDS BY YOUR SHOULDER'], [0.3, MC_CHOP_HIGH], [0.5, MC_CHOP_LOW, 'SWING ACROSS THE TREE'], [0.7, MC_CHOP_LOW, 'WIND UP AGAIN'], [1, MC_CHOP_HIGH]] },
-  kettle: { cycle: 1.5, prop: 'orb', frames: [[0, MC_KETTLE_LOW, 'HINGE + GRAB LOW'], [0.25, MC_KETTLE_LOW], [0.5, MC_KETTLE_UP, 'SNAP HIPS - SMASH'], [0.7, MC_KETTLE_UP], [1, MC_KETTLE_LOW]] },
-  twist: { cycle: 1.8, prop: 'orb', frames: [[0, MC_TWIST_MID, 'HOLD THE CORE  ·  SIT LOW'], [0.25, MC_TWIST, 'TWIST TO THE GATE'], [0.5, MC_TWIST_MID], [0.75, MC_TWIST_L, 'AND THE OTHER WAY'], [1, MC_TWIST_MID]] }, // v65
-  tiptoe: { cycle: 1.4, prop: 'star', frames: [[0, MC_BASE, 'ARMS DOWN'], [0.15, MC_BASE], [0.5, MC_JACK_UP, 'UP TO BOTH STARS'], [0.65, MC_JACK_UP], [1, MC_BASE]] }, // v63 arm jacks
+  // v74: each caption starts when its motion starts (Morty caught 'ARMS DOWN' over raised arms), and
+  // `view` turns the coach side-on for hinge and knee moves so you can see them.
+  knee: { cycle: 2.2, prop: 'bar', view: -1.2, frames: [[0, MC_KNEE_UP, 'GRAB THE BAR'], [0.3, MC_KNEE_UP, 'PULL DOWN + KNEE UP'], [0.55, MC_KNEE_PULL], [0.75, MC_KNEE_PULL, 'BACK UP TALL'], [1, MC_KNEE_UP]] },
+  press: { cycle: 2.6, prop: 'ball', view: -0.45, frames: [[0, MC_PRESS_HOLD, 'SQUAT LOW'], [0.12, MC_PRESS_HOLD], [0.4, MC_PRESS_SQUAT], [0.5, MC_PRESS_SQUAT, 'DRIVE UP + PRESS'], [0.7, MC_PRESS_UP], [0.82, MC_PRESS_UP, 'BRING IT DOWN'], [1, MC_PRESS_HOLD]] },
+  chop: { cycle: 1.6, prop: 'orb', view: -0.3, frames: [[0, MC_CHOP_HIGH, 'HANDS BY YOUR SHOULDER'], [0.3, MC_CHOP_HIGH, 'SWING ACROSS THE TREE'], [0.5, MC_CHOP_LOW], [0.7, MC_CHOP_LOW, 'WIND UP AGAIN'], [1, MC_CHOP_HIGH]] },
+  kettle: { cycle: 1.8, prop: 'orb', view: -1.25, frames: [[0, MC_KETTLE_LOW, 'HINGE + GRAB LOW'], [0.25, MC_KETTLE_LOW, 'SNAP HIPS - SMASH'], [0.5, MC_KETTLE_UP], [0.7, MC_KETTLE_UP, 'HINGE BACK DOWN'], [1, MC_KETTLE_LOW]] },
+  twist: { cycle: 2.0, prop: 'orb', view: -0.2, frames: [[0, MC_TWIST_MID, 'TWIST TO THE RIGHT GATE'], [0.25, MC_TWIST], [0.5, MC_TWIST_MID, 'TWIST TO THE LEFT GATE'], [0.75, MC_TWIST_L], [1, MC_TWIST_MID]] }, // v65
+  tiptoe: { cycle: 1.6, prop: 'star', view: -0.25, frames: [[0, MC_BASE], [0.15, MC_BASE, 'ARMS UP TO BOTH STARS'], [0.5, MC_JACK_UP], [0.65, MC_JACK_UP, 'ARMS DOWN TO YOUR SIDES'], [1, MC_BASE]] }, // v63 arm jacks
 };
 const mcFlip = (name) => (name.endsWith('L') ? name.slice(0, -1) + 'R' : name.endsWith('R') ? name.slice(0, -1) + 'L' : name);
 const mcA = new THREE.Vector3(), mcB = new THREE.Vector3();
@@ -1462,19 +1464,22 @@ function makeMoveCoach(key) {
   const bones = MC_BONES.map(([a, b, r]) => { const m = new THREE.Mesh(coachLimbGeo, coachMat); group.add(m); return { m, a, b, r }; });
   const headMesh = new THREE.Mesh(coachHeadGeo, coachMat);
   const prop = new THREE.Mesh({ bar: coachLimbGeo, ball: pressBallGeo, orb: chopOrbGeo, star: tipStarGeo }[MOVE_COACH[key].prop], stationMat);
-  group.add(headMesh, prop);
+  // v74: the coach's hands in your hand colours, so its arm path reads at a glance (it mirrors you).
+  const handL = new THREE.Mesh(ghostGeo, MAT.ghostL), handR = new THREE.Mesh(ghostGeo, MAT.ghostR);
+  handL.scale.setScalar(2.2); handR.scale.setScalar(2.2);
+  group.add(headMesh, prop, handL, handR);
   const { lc, tex, label } = burstLabel();
-  label.position.set(0, 2.05, 0); label.scale.setScalar(2.2);
+  label.position.set(0, 0.12, 0.45); label.scale.setScalar(2.0); // v74: at its feet, not up by the scoreboard
   group.add(label);
-  group.scale.setScalar(0.85);
+  group.scale.setScalar(1.0); // v74: a little bigger and nearer (Morty: small, half off-screen)
   group.visible = false; // shown once its station arrives
   scene.add(group);
-  return { group, bones, headMesh, prop, lc, tex, label, text: '', joints: {} };
+  return { group, bones, headMesh, prop, handL, handR, lc, tex, label, text: '', joints: {} };
 }
 function poseMoveCoach(s, head) {
   const c = s.coach, mv = MOVE_COACH[s.key];
-  c.group.position.set(centerX + 0.95, 0, head.z - 3.0);
-  c.group.rotation.y = -0.5;
+  c.group.position.set(centerX + 0.85, 0, head.z - 2.7);
+  c.group.rotation.y = mv.view ?? -0.5;
   const mirror = s.key === 'knee' ? kneeLeg === 'right' : s.key === 'chop' ? s.p.side < 0 : false;
   if (s.coachT0 === undefined) s.coachT0 = gameTime;
   const t = s.coachPh != null ? ((s.coachPh % 1) + 1) % 1 : ((gameTime - s.coachT0) % mv.cycle) / mv.cycle; // rounds: on the beat
@@ -1499,6 +1504,7 @@ function poseMoveCoach(s, head) {
     bn.m.scale.set(bn.r, len, bn.r);
   }
   c.headMesh.position.copy(J.head);
+  c.handL.position.copy(J.haL); c.handR.position.copy(J.haR);
   if (mv.prop === 'bar') { // a bar between the hands, a little wider than them
     mcA.copy(J.haL); mcB.copy(J.haR);
     const len = mcA.distanceTo(mcB) + 0.24;
@@ -2195,7 +2201,7 @@ const coachHeadGeo = new THREE.SphereGeometry(0.11, 14, 10);
 const COACH_CYCLE = 2.0; // seconds per rep
 const COACH_POSE = { // metres; y up, z = the way the coach faces, x for its right side (left is mirrored)
   tall: { head: [0, 1.62, 0.02], neck: [0, 1.45, 0], hip: [0, 0.95, 0], knee: [0.1, 0.5, 0.03], ankle: [0.1, 0.06, 0], shoulder: [0.19, 1.42, 0], elbow: [0.22, 1.36, 0.24], hand: [0.22, 1.5, 0.4] },
-  squat: { head: [0, 1.3, 0.26], neck: [0, 1.15, 0.16], hip: [0, 0.7, -0.2], knee: [0.1, 0.45, 0.2], ankle: [0.1, 0.06, 0], shoulder: [0.19, 1.12, 0.14], elbow: [0.22, 0.86, -0.02], hand: [0.22, 0.66, -0.32] },
+  squat: { head: [0, 1.12, 0.34], neck: [0, 0.98, 0.24], hip: [0, 0.58, -0.24], knee: [0.11, 0.42, 0.26], ankle: [0.1, 0.06, 0], shoulder: [0.19, 0.96, 0.2], elbow: [0.22, 0.7, 0.0], hand: [0.22, 0.5, -0.36] }, // v74: a deep tuck (Morty: it read as a standing skier)
 };
 const COACH_BONES = [['neck', 'hip', 0.06, false], ['hip', 'knee', 0.05, true], ['knee', 'ankle', 0.045, true],
   ['shoulder', 'elbow', 0.04, true], ['elbow', 'hand', 0.035, true], ['hand', 'pole', 0.012, true], ['shoulder', 'neck', 0.04, true]];
@@ -2216,7 +2222,7 @@ function makeCoach() {
   const headMesh = new THREE.Mesh(coachHeadGeo, coachMat);
   group.add(headMesh, makeSkis(coachMat, coachMat));
   const { lc, tex, label } = burstLabel();
-  label.position.set(0, 2.05, 0); label.scale.setScalar(2.2);
+  label.position.set(0, 0.12, 0.45); label.scale.setScalar(2.0); // v74: at its feet, not up by the scoreboard
   group.add(label);
   return { group, bones, headMesh, lc, tex, label, text: '' };
 }
@@ -3475,7 +3481,10 @@ hudCanvas.width = 1024; hudCanvas.height = 640;
 const hctx = hudCanvas.getContext('2d');
 const hudTex = new THREE.CanvasTexture(hudCanvas);
 hudTex.colorSpace = THREE.SRGBColorSpace;
-const hud = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthTest: false, depthWrite: false }));
+// v74 (Morty, third time: trunks, bags, bars, shards and popups crossed the heart rate and score):
+// the scoreboard is drawn last and ignores depth, so nothing in the world can ever cover it.
+hud.renderOrder = 1000;
 scene.add(hud);
 let hudKey = '';
 
@@ -3769,6 +3778,7 @@ function updateWaves() {
 // (the target and the moves change then, since heart rate lags effort), another when the block
 // starts, and at the start of an ALL OUT the wall-ball -> ropes circuit if it's on.
 let paceIdx = -1, paceNextIdx = -1;
+const PACE_AMBIENCE = { base: 1, push: 1.7, allout: 2.8, recover: 0.45 }; // particle speed per block (v74)
 const paceNow = () => { const c = controller, plan = c?.phase === Phase.Training ? c.pacePlan : null; return plan ? plan[paceAt(plan, c.phaseElapsedSeconds)] : null; };
 /** The act whose move weights to use: the block 30 s ahead (moves change early). */
 function paceMix() {
@@ -5000,13 +5010,18 @@ function frame(time) {
   updateZoneWorld(rawDt, inZoneNow, paused, head);
   updateReactor(gdt, rawDt, controller.phase === Phase.Finished ? 'NoSignal' : controller.status, !paused && controller.phase !== Phase.Finished && controller.phase !== Phase.WarmUp);
   world.update(rawDt);
+  { // v74: each pace block has its own particles too - All out fast and red, Recover slow and violet.
+    const pl = controller.phase === Phase.Training ? paceLookAt(controller.pacePlan, controller.phaseElapsedSeconds) : null;
+    ambience.setPace(pl ? PACES[pl].glow : null, PACE_AMBIENCE[pl] || 1);
+    audio.setPaceLayer(pl); // and the music thins out to pad + heartbeat in Recover, drives in Push / All out
+  }
   ambience.update(gameTime, rawDt, beatPhase, zoneAmt, { x: centerX, z: head.z }); // v68
   // The act's tint over the world's own sky (in the classic grid world the act tint is the whole sky, as before).
   // v65: with pace blocks the sky and rails take the block's colour instead (from halfway through the heads-up).
   const look = controller.phase === Phase.Training ? paceLookAt(controller.pacePlan, controller.phaseElapsedSeconds) : null;
   if (look) { paceGlowTarget.set(PACES[look].glow); paceGlowNow.lerp(paceGlowTarget, 1 - Math.exp(-rawDt / 3)); paceGlowAmt = Math.min(1, paceGlowAmt + rawDt / 3); }
   else paceGlowAmt = Math.max(0, paceGlowAmt - rawDt / 3);
-  if (look) actSkyTarget.set(PACES[look].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.45);
+  if (look) actSkyTarget.set(PACES[look].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.18); // v74: the block's sky wins (Morty: blocks didn't read from the world)
   else if (actNow() && controller.phase === Phase.Training) actSkyTarget.set(ACTS[actNow()].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.6);
   else actSkyTarget.copy(world.sky);
   actSkyNow.lerp(actSkyTarget, 1 - Math.exp(-rawDt / 3)); // ~3 s fade into each act's sky

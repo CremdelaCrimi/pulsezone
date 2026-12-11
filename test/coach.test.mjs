@@ -62,9 +62,14 @@ check('a preloaded line plays', c.line('zoneIn', 2, 100) === true && started.len
 check('tier 2 inside the gap is dropped', c.line('above', 2, 101) === false);
 check('tier 1 interrupts the playing clip', c.line('below5', 1, 100.5) === true && started[0].stopped === true);
 check('unknown key = false', c.line('nope', 1, 200) === false);
-const first = c.lastIdx.zoneIn;
+const first = c.lastIdx.zoneIn[0];
 c.line('zoneIn', 2, 300);
-check('never the same variant twice in a row', c.lastIdx.zoneIn !== first);
+check('never the same variant twice in a row', c.lastIdx.zoneIn[0] !== first);
+{ // v74: with 3+ variants, none of the last two comes back
+  let ok = true;
+  for (let n = 0; n < 40; n++) { const before = c.lastIdx.zoneIn.slice(); c.line('zoneIn', 2, 1000 + n * 10); if (before.includes(c.lastIdx.zoneIn[0])) ok = false; }
+  check('no repeat within the last two lines', ok);
+}
 check('a cue not decoded yet is skipped (and starts loading)', c.say('Coach voice on.', 1, 400) === false || started.length > 0);
 c.setEnabled(false);
 check('disabled = silent', c.line('zoneIn', 1, 500) === false);
