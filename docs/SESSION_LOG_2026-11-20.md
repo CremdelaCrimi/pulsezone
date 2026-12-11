@@ -232,3 +232,6 @@ Checks: 9 suites pass (old height tests updated to the scaled rule), emulator at
 
 ## v72 (2026-12-11)
 - Pulsoid API client "PulseZone VR" registered on the user's Pulsoid account (redirect URIs /pulsezone/ and /pulsezone/index.html); its public client id is built in, so "Sign in with Pulsoid" works.
+
+## v73 (2026-12-11)
+- Found on the live sign-in: Pulsoid requires the player to have a BRO plan to authorize any third-party app (consent page: "BRO plan is required for this action"). The Pulsoid card now says so. Sign-in redirect and client id verified working up to that screen.
