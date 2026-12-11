@@ -48,12 +48,25 @@
     <div class="card">
       <div class="muted">Phone code</div>
       <div class="code" id="code">······</div>
-      <div class="muted">On your iPhone, open this in the <b>Bluefy</b> browser and enter the code:<br /><a id="bridgeLink" target="_blank" rel="noopener"></a></div>
+      <div class="muted">On your phone, open this link (iPhone: in the free <b>Bluefy</b> browser · Android: in <b>Chrome</b>). The phone remembers it, so next time just reopen the page:<br /><a id="bridgeLink" target="_blank" rel="noopener"></a></div>
     </div>
 
     <div class="card">
       <div>Heart rate: <b id="srcName">Simulator</b> <button id="srcBtn" class="secondary">Switch</button></div>
       <div class="muted" id="srcStatus"></div>
+    </div>
+
+    <div class="card" id="pulsoidCard">
+      <div><b>Or use Pulsoid</b> <span class="muted" style="font-size:12px">· no phone page: Apple Watch, Galaxy Watch, Garmin, Polar, Whoop, any chest strap</span></div>
+      <div class="muted" id="pulsoidStatus">Not connected</div>
+      <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="pulsoidSignIn">Sign in with Pulsoid</button>
+        <button id="pulsoidForget" class="secondary">Disconnect</button>
+      </div>
+      <details style="margin-top:6px"><summary class="muted">Paste a Pulsoid token instead</summary>
+        <div class="muted" style="font-size:12px">Make one at pulsoid.net/ui/keys, then paste it here.</div>
+        <div style="display:flex;gap:6px;margin-top:4px"><input id="pulsoidToken" type="password" autocomplete="off" spellcheck="false" style="flex:1;min-width:0" placeholder="token" /><button id="pulsoidSave">Save</button></div>
+      </details>
     </div>
 
     <div class="card">
@@ -92,6 +105,6 @@
   <button id="show" class="secondary">Show panel</button>
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script type="module" src="./js/game.js?v70"></script>
+  <script type="module" src="./js/game.js?v71"></script>
 </body>
 </html>

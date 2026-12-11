@@ -17,20 +17,21 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v70';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v70';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v70';
-import { BossView } from './bossview.js?v70';
-import { WorldView } from './worlds.js?v70';
-import { Ambience } from './ambience.js?v70'; // v68: particles + fireworks
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v70';
+} from './core.js?v71';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v71';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v71';
+import { BossView } from './bossview.js?v71';
+import { WorldView } from './worlds.js?v71';
+import { Ambience } from './ambience.js?v71'; // v68: particles + fireworks
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v71';
 import { HostLink } from './link.js?v9';
-import { AudioEngine, MUSIC_SETS } from './audio.js?v70';
+import { PulsoidLink, pulsoidClientId, tokenFromInput } from './pulsoid.js?v71';
+import { AudioEngine, MUSIC_SETS } from './audio.js?v71';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v70';
-import { loadTuning, createDevPanel } from './dev.js?v70';
-import { KneeLab } from './kneelab.js?v70';
-import { MovePicker } from './movepicker.js?v70';
+import { OptionsPanel } from './options.js?v71';
+import { loadTuning, createDevPanel } from './dev.js?v71';
+import { KneeLab } from './kneelab.js?v71';
+import { MovePicker } from './movepicker.js?v71';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -395,8 +396,22 @@ let gainsSavedAt = 0;
 const source = () => (sourceKind === 'phone' && !phoneFallback ? remote : sim);
 
 let bridgeStatus = '';
+// v71: heart rate can also come from Pulsoid (no phone page). Whichever is live feeds `remote`;
+// while Pulsoid is live, phone readings are ignored so the two never mix.
+let hrVia = 'phone'; // 'phone' | 'pulsoid'
+const pulsoid = new PulsoidLink({
+  onBpm: (bpm) => {
+    hrVia = 'pulsoid';
+    remote.push(bpm);
+    if (sourceKind === 'sim' && !userChoseSource) { sourceKind = 'phone'; say('Pulsoid heart rate connected'); }
+  },
+  onChange: () => updatePanel(true),
+});
+const pulsoidLive = () => pulsoid.state === 'live' && pulsoid.quietFor < 5;
 const link = new HostLink({
   onBpm: (bpm) => {
+    if (pulsoidLive()) return;
+    hrVia = 'phone';
     remote.push(bpm);
     if (sourceKind === 'sim' && !userChoseSource) {
       sourceKind = 'phone';
@@ -408,6 +423,7 @@ const link = new HostLink({
 });
 
 function updateRemoteStatus() {
+  if (pulsoidLive() && !phoneFallback) { remote.statusText = 'Live from Pulsoid'; return; }
   if (phoneFallback) {
     remote.statusText = 'Phone went quiet - estimating from your movement. Wake the phone to restore real heart rate.';
   } else if (link.state === 'linked') {
@@ -417,7 +433,7 @@ function updateRemoteStatus() {
   } else if (link.state === 'waiting') {
     remote.statusText = remote.hasReading
       ? `Phone disconnected - wake it or reopen the bridge (code ${link.code})`
-      : `Phone not linked - open the bridge page in Bluefy, code ${link.code}`;
+      : `Phone not linked - open the bridge page on your phone (code ${link.code}), or sign in with Pulsoid`;
   } else if (link.state === 'offline') {
     remote.statusText = link.error || 'Offline';
   } else {
@@ -3891,7 +3907,7 @@ function drawHud(xr) {
   g.fillText(c.phase === Phase.Finished ? statusLabel(c) : `${statusLabel(c)}  ·  ${target}`, W / 2, 230);
 
   g.fillStyle = '#c9ced8'; g.font = compact ? '600 34px system-ui, sans-serif' : '30px system-ui, sans-serif';
-  const srcName = sourceKind === 'sim' ? (workloadMode === 'Manual' ? `SIM HR (Manual, effort ${Math.round(manualWorkload * 100)}%)` : `SIM HR (${workloadMode})`) : phoneFallback ? 'ESTIMATED HR (phone asleep)' : 'PHONE HR';
+  const srcName = sourceKind === 'sim' ? (workloadMode === 'Manual' ? `SIM HR (Manual, effort ${Math.round(manualWorkload * 100)}%)` : `SIM HR (${workloadMode})`) : phoneFallback ? 'ESTIMATED HR (phone asleep)' : hrVia === 'pulsoid' ? 'PULSOID HR' : 'PHONE HR';
   const boostText = ''; // the challenge boost shows as the red glow past the intensity bar
   g.fillText(c.phase === Phase.Finished ? 'WORKOUT COMPLETE'
     : options.open ? 'PAUSED - options open'
@@ -4372,10 +4388,45 @@ function updatePanel(force) {
   url.search = `?code=${link.code}`;
   panel.link.href = url.toString();
   panel.link.replaceChildren(...`${url.origin}${url.pathname}${url.search}`.split(/(?<=\/)|(?=\?)/).flatMap((part) => [part, document.createElement('wbr')]));
-  panel.srcName.textContent = sourceKind === 'sim' ? `Simulator (${workloadMode})` : phoneFallback ? 'Estimated (phone asleep)' : 'Phone (Charge 6)';
+  panel.srcName.textContent = sourceKind === 'sim' ? `Simulator (${workloadMode})` : phoneFallback ? 'Estimated (phone asleep)' : hrVia === 'pulsoid' ? 'Pulsoid' : 'Phone (Charge 6)';
   updateRemoteStatus();
   panel.srcStatus.textContent = sourceKind === 'sim' ? `Phone: ${remote.statusText}` : remote.statusText;
+  renderPulsoid();
 }
+
+// v71: Pulsoid sign-in on the 2D panel. (Function declarations only, so updatePanel can call
+// renderPulsoid before this part of the module has run.)
+function pulsoidText(state) {
+  return ({
+    off: 'Not connected',
+    connecting: 'Connecting to Pulsoid...',
+    live: 'Live from Pulsoid',
+    retrying: 'Pulsoid connection lost - retrying',
+    'bad-token': 'Pulsoid sign-in expired or refused - sign in again',
+  })[state] || '';
+}
+function pulsoidClient() { return pulsoidClientId(''); }
+function renderPulsoid() {
+  const el = document.getElementById('pulsoidStatus');
+  if (!el) return;
+  let text = pulsoidText(pulsoid.state);
+  if (pulsoid.state === 'live' && pulsoid.quietFor > 5) text = 'Pulsoid connected - waiting for heart rate (open the Pulsoid app on your watch or phone)';
+  el.textContent = text;
+  $('pulsoidSignIn').disabled = !pulsoidClient();
+  $('pulsoidSignIn').title = pulsoidClient() ? '' : 'Pulsoid sign-in is not set up for this site yet - paste a token instead';
+  $('pulsoidForget').hidden = !pulsoid.hasToken;
+}
+pulsoidClientId(location.search); // saves ?pulsoid_client= if given
+$('pulsoidSignIn').addEventListener('click', () => { const id = pulsoidClient(); if (id) pulsoid.signIn(id); });
+$('pulsoidForget').addEventListener('click', (e) => { pulsoid.forget(); if (hrVia === 'pulsoid') hrVia = 'phone'; updatePanel(true); e.target.blur(); });
+$('pulsoidSave').addEventListener('click', (e) => {
+  const t = tokenFromInput($('pulsoidToken').value);
+  $('pulsoidToken').value = '';
+  if (t) pulsoid.setToken(t); else $('pulsoidStatus').textContent = "That doesn't look like a Pulsoid token";
+  e.target.blur();
+});
+if (pulsoid.takeRedirect()) say('Signed in to Pulsoid', 2);
+pulsoid.start();
 
 // ------------------------------------------------------------------ desktop input
 
@@ -5101,6 +5152,7 @@ window.pz = {
     for (let i = 0; i < seconds * fps; i++) frame(lastTime + ms);
     return this.state;
   },
+  pulsoid,
   phone(bpm) { remote.push(bpm); if (sourceKind === 'sim' && !userChoseSource) sourceKind = 'phone'; },
   /** Test helper: touch the nearest plain orb with the correct hand at a given hand speed. */
   testHit(speed, travel = 0.4, kind = 'plain') {

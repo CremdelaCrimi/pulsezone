@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>PulseZone Bridge</title>
   <meta name="theme-color" content="#0b0d12" />
+  <link rel="manifest" href="bridge.webmanifest" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PulseZone HR" />
   <style>
     :root {
       --bg: #0b0d12; --panel: #141821; --line: #262c3a; --text: #e6e9ef; --muted: #8d95a5;
@@ -46,12 +49,14 @@
 <body>
 <main>
   <h1>Pulse<span>Zone</span> heart-rate bridge</h1>
-  <p class="sub">Sends your Charge 6 heart rate from this phone to the game on your Quest.</p>
+  <p class="sub">Sends your watch or chest-strap heart rate from this phone to the game on your Quest.
+    This page remembers your game and your monitor: next time just open it again (add it to your home screen).</p>
+  <p class="sub" style="margin-top:-8px">Use the Pulsoid app already? You don't need this page: tap <b>Sign in with Pulsoid</b> on the game's panel in the headset.</p>
 
   <div id="noBle" class="banner bad" hidden>
     This browser can't use Bluetooth. On iPhone, open this page in the free
     <a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener">Bluefy browser</a>
-    (Safari can't do it). You can still use <b>Test without a tracker</b> below.
+    (Safari can't do it). On Android, open it in <b>Chrome</b>. You can still use <b>Test without a tracker</b> below.
   </div>
 
   <section>
@@ -65,8 +70,11 @@
 
   <section>
     <h2>2 · Heart-rate monitor</h2>
+    <p style="margin:0 0 10px;font-size:14px;color:var(--muted)"><b style="color:var(--text)">First turn on heart-rate sharing on your watch.</b>
+      Charge 6 / Pixel Watch: start an exercise, then swipe down and tap <b>Broadcast HR</b> / <b>Connected Fitness</b>.
+      Garmin: <b>Broadcast Heart Rate</b>. Polar: <b>Share HR</b>. Whoop: <b>Heart Rate Broadcast</b>. Chest straps just work.</p>
     <div class="stack">
-      <button id="bleBtn">Connect Charge 6</button>
+      <button id="bleBtn">Connect heart-rate monitor</button>
       <button id="bleAllBtn" class="secondary">Not listed? Show all Bluetooth devices</button>
     </div>
     <div class="pill"><span id="bleDot" class="dot"></span><span id="bleText">Not connected</span></div>
@@ -111,14 +119,15 @@
   <details>
     <summary>Tips</summary>
     <ul>
-      <li><b>Charge 6:</b> swipe down from the clock face and tap <b>Broadcast HR</b> (or use the exercise menu during a workout). Then tap <b>Connect Charge 6</b> here, pick it, and on the tracker tap <b>Share</b>, then <b>Start</b>. It can share with only one app or machine at a time.</li>
+      <li><b>Charge 6:</b> it only shares while an exercise is running on it, so start an exercise first, then swipe down from the clock face and tap <b>Broadcast HR</b>. Then tap <b>Connect Charge 6</b> here, pick it, and on the tracker tap <b>Share</b>, then <b>Start</b>. It can share with only one app or machine at a time.</li>
       <li>Keep this page open with the screen on (iPhone pauses web pages when locked or when you switch apps). Guided Access above is the easiest way.</li>
+      <li><b>Apple Watch:</b> it can't share heart rate by itself. Use a broadcaster app (e.g. HeartCast or BlueHeart) and connect to it here, or use Pulsoid with the game instead.</li>
       <li>The phone and headset connect directly to each other, so the heart-rate readings go straight from the phone to the game.</li>
     </ul>
   </details>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script type="module" src="./js/bridge.js?v70"></script>
+<script type="module" src="./js/bridge.js?v71"></script>
 </body>
 </html>
