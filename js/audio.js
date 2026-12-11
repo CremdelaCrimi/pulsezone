@@ -6,7 +6,7 @@
 //
 // The synth plays one of several music sets (MUSIC_SETS), so different days sound different.
 
-import { musicTempo, songTone, breakdownDue, BREAKDOWN_BARS, BREAKDOWN_EVERY } from './core.js?v69';
+import { musicTempo, songTone, breakdownDue, BREAKDOWN_BARS, BREAKDOWN_EVERY } from './core.js?v70';
 
 const deepFreeze = (o) => {
   Object.values(o).forEach((v) => { if (v && typeof v === 'object') deepFreeze(v); });
@@ -123,6 +123,83 @@ export const MUSIC_SETS = deepFreeze({
     lead: { steps: '*.......*..*....', wave: 'sawtooth', decay: 0.12, stop: 0.18 },
     bell: { steps: '..x.......x.....', chance: 0.4, partials: [[1, 1], [2.4, 0.5], [4.1, 0.2]], ring: 1.6, stop: 1.9 },
     gain: { pad: 0.85, kick: 0.9, clap: 0.85, hat: 0.8, bass: 0.8, lead: 0.75, bell: 0.85 },
+  },
+  // v70 (Gio: "we need more music options"): four more, all built to the same rules.
+  // Synthwave (v70): F minor, Fm - Db - Ab - Eb, straight eighth-note bass, gated saw arpeggio.
+  neon: {
+    name: 'Neon',
+    scale: { name: 'F minor', pitchClasses: [5, 7, 8, 10, 0, 1, 3] },
+    swing: 0,
+    chords: [chord('Fm', 41, 48, [56, 60, 65]), chord('Db', 49, 56, [56, 61, 65]), chord('Ab', 44, 51, [56, 60, 63]), chord('Eb', 46, 53, [55, 58, 63])],
+    pad: { detune: 9, tone: 0.9 },
+    kick: { easy: 'x.......x.......', full: 'x...x...x...x...', from: 140, to: 45, sweep: 0.11, decay: 0.22, stop: 0.28 },
+    clap: { steps: '....x.......x...', freq: 1500, q: 0.9, decay: 0.16 },
+    hat: { base: '..x...x...x...x.', busy: 'x.x.X.x.x.x.X.x.', freq: 7000, q: 0.5, decay: 0.04 },
+    bass: {
+      easy: { steps: 'r.......r.......', len: 7 },
+      drive: { steps: 'r.r.r.r.r.r.r.r.', len: 1.8 },
+      wave: 'sawtooth', cutoff: 220, open: 1100, q: 3,
+    },
+    lead: { steps: '0.1.2.1.0.1.2.1.', wave: 'sawtooth', decay: 0.1, stop: 0.15 },
+    bell: { steps: 'x.......x.......', chance: 0.3, partials: [[1, 1], [2, 0.35], [3, 0.15]], ring: 1.1, stop: 1.3 },
+    gain: { pad: 0.9, kick: 0.9, clap: 0.75, hat: 0.75, bass: 0.85, lead: 0.6, bell: 0.8 },
+  },
+  // Bright house (v70): G major, G - Em - C - D, four on the floor, off-beat hats, bouncy bass, a little swing.
+  sunrise: {
+    name: 'Sunrise',
+    scale: { name: 'G major', pitchClasses: [7, 9, 11, 0, 2, 4, 6] },
+    swing: 0.05,
+    chords: [chord('G', 43, 50, [55, 59, 62]), chord('Em', 40, 47, [55, 59, 64]), chord('C', 48, 55, [55, 60, 64]), chord('D', 50, 57, [57, 62, 66])],
+    pad: { detune: 6, tone: 1 },
+    kick: { easy: 'x.......x.......', full: 'x...x...x...x...', from: 130, to: 48, sweep: 0.1, decay: 0.2, stop: 0.26 },
+    clap: { steps: '....x.......x...', freq: 2000, q: 0.8, decay: 0.12 },
+    hat: { base: '..x...x...x...x.', busy: '..X.x.X...X.x.X.', freq: 8500, q: 0.5, decay: 0.035 },
+    bass: {
+      easy: { steps: 'r.......f.......', len: 7 },
+      drive: { steps: 'r..r..r.r..r..f.', len: 1.8 },
+      wave: 'triangle', cutoff: 380, open: 1100, q: 2,
+    },
+    lead: { steps: '0.1.2...0.1.2...', wave: 'triangle', decay: 0.14, stop: 0.22 },
+    bell: { steps: 'x.......x.......', chance: 0.3, partials: [[1, 1], [2, 0.3], [3, 0.15]], ring: 1.2, stop: 1.5 },
+    gain: { pad: 0.85, kick: 0.9, clap: 0.7, hat: 0.8, bass: 0.85, lead: 0.75, bell: 0.85 },
+  },
+  // Broken beats (v70): C minor, Cm - Ab - Bb - Gm, a skipping kick, rolling hats, chord stabs.
+  jungle: {
+    name: 'Jungle',
+    scale: { name: 'C minor', pitchClasses: [0, 2, 3, 5, 7, 8, 10] },
+    swing: 0,
+    chords: [chord('Cm', 48, 55, [55, 60, 63]), chord('Ab', 44, 51, [56, 60, 63]), chord('Bb', 46, 53, [58, 62, 65]), chord('Gm', 43, 50, [55, 58, 62])],
+    pad: { detune: 8, tone: 0.8 },
+    kick: { easy: 'x.........x.....', full: 'x.....x...x...x.', from: 150, to: 44, sweep: 0.1, decay: 0.2, stop: 0.26 },
+    clap: { steps: '....x.......x...', freq: 1700, q: 0.9, decay: 0.12 },
+    hat: { base: 'x..x..x.x..x..x.', busy: 'x.xXx.xXx.xXx.xX', freq: 7200, q: 0.5, decay: 0.035 },
+    bass: {
+      easy: { steps: 'r...............', len: 14 },
+      drive: { steps: 'r.....r...f...r.', len: 1.8 },
+      wave: 'sawtooth', cutoff: 220, open: 1000, q: 3,
+    },
+    lead: { steps: '*.....*.....*...', wave: 'square', decay: 0.09, stop: 0.14 },
+    bell: { steps: '..x.......x.....', chance: 0.3, partials: [[1, 1], [2.4, 0.4], [4.1, 0.15]], ring: 1.0, stop: 1.2 },
+    gain: { pad: 0.8, kick: 0.9, clap: 0.8, hat: 0.75, bass: 0.8, lead: 0.6, bell: 0.75 },
+  },
+  // Calm and airy (v70): A major, A - F#m - D - E, a gentle kick, soft sine plucks and bells; good for easy days.
+  lagoon: {
+    name: 'Lagoon',
+    scale: { name: 'A major', pitchClasses: [9, 11, 1, 2, 4, 6, 8] },
+    swing: 0.1,
+    chords: [chord('A', 45, 52, [57, 61, 64]), chord('F#m', 42, 49, [57, 61, 66]), chord('D', 50, 57, [57, 62, 66]), chord('E', 40, 47, [56, 59, 64])],
+    pad: { detune: 5, tone: 0.85 },
+    kick: { easy: 'x.......x.......', full: 'x.......x...x...', from: 110, to: 50, sweep: 0.1, decay: 0.2, stop: 0.25 },
+    clap: { steps: '....x.......x...', freq: 2400, q: 0.7, decay: 0.1 },
+    hat: { base: '..x...x...x...x.', busy: '..x.x.x...x.x.x.', freq: 9000, q: 0.5, decay: 0.03 },
+    bass: {
+      easy: { steps: 'r...............', len: 14 },
+      drive: { steps: 'r.......f...r...', len: 3 },
+      wave: 'sine', cutoff: 400, open: 900, q: 1,
+    },
+    lead: { steps: '0.2.1...0.2.1.2.', wave: 'sine', decay: 0.18, stop: 0.26 },
+    bell: { steps: 'x.......x.......', chance: 0.35, partials: [[1, 1], [2, 0.3], [3, 0.12]], ring: 1.4, stop: 1.7 },
+    gain: { pad: 0.9, kick: 0.7, clap: 0.5, hat: 0.6, bass: 0.8, lead: 0.7, bell: 0.85 },
   },
 });
 const NIGHT = MUSIC_SETS.night;
@@ -262,7 +339,7 @@ export class AudioEngine {
   setMusicMode(mode) { this.musicMode = mode; this.playSong(); }
 
   /**
-   * Pick the synth's music set: a key of MUSIC_SETS ('night', 'harbour', 'furnace', 'storm');
+   * Pick the synth's music set: a key of MUSIC_SETS ('night', 'harbour', 'furnace', 'storm', and v70's 'neon', 'sunrise', 'jungle', 'lagoon');
    * anything else means 'night'. The change comes in on the next bar line, so a bar is never cut in
    * half. Only the live synth changes: the recorded song is untouched, and the set is simply ready
    * for whenever the synth plays. Safe before the first gesture (no audio context yet).

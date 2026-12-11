@@ -17,20 +17,20 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v69';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v69';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v69';
-import { BossView } from './bossview.js?v69';
-import { WorldView } from './worlds.js?v69';
-import { Ambience } from './ambience.js?v69'; // v68: particles + fireworks
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v69';
+} from './core.js?v70';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v70';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v70';
+import { BossView } from './bossview.js?v70';
+import { WorldView } from './worlds.js?v70';
+import { Ambience } from './ambience.js?v70'; // v68: particles + fireworks
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v70';
 import { HostLink } from './link.js?v9';
-import { AudioEngine } from './audio.js?v69';
+import { AudioEngine, MUSIC_SETS } from './audio.js?v70';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v69';
-import { loadTuning, createDevPanel } from './dev.js?v69';
-import { KneeLab } from './kneelab.js?v69';
-import { MovePicker } from './movepicker.js?v69';
+import { OptionsPanel } from './options.js?v70';
+import { loadTuning, createDevPanel } from './dev.js?v70';
+import { KneeLab } from './kneelab.js?v70';
+import { MovePicker } from './movepicker.js?v70';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -85,6 +85,7 @@ const settings = {
   voice: true,         // voice coach (v57): short spoken cues from the browser's own speech
   voicePack: 'eleven', // v59: coach clips: 'eleven' (ElevenLabs placeholder, falls back to Zira per line) | 'zira'
   musicStyle: 'song',
+  synthSet: 'night', // v70: which synth style 'Synth' plays ('shuffle' = a different one each workout)
   diag: false,         // show the diagnostics line (what the game is doing) on the scoreboard
   profile: 'steady',   // workout shape: 'steady' | 'waves' (target rolls +/-5 BPM) | 'build' (climbs to a peak)  // 'song' = recorded track (time-stretched to your pace) when available; 'synth' = live synth
   // The moveset: which moves the game may send you. Shared by the page checklist and the VR board.
@@ -237,10 +238,18 @@ fetch(SONG.url, { method: 'HEAD' }).then((r) => {
  * Music style: 'song' = the recorded track, 'synth' = the live synth, 'daily' (v58) = the live synth
  * playing today's own set, so Tuesday doesn't sound like Thursday.
  */
-let musicWanted = '';
+let musicWanted = '', shuffleSet = null;
+// v70: the synth styles in board order, then Shuffle.
+const SYNTH_CHOICES = [...Object.keys(MUSIC_SETS), 'shuffle'];
+function synthSetNow() {
+  const k = settings.synthSet || 'night';
+  if (k !== 'shuffle') return Object.hasOwn(MUSIC_SETS, k) ? k : 'night';
+  if (!shuffleSet) { const keys = Object.keys(MUSIC_SETS); shuffleSet = keys[Math.floor(Math.random() * keys.length)]; }
+  return shuffleSet;
+}
 function applyMusic() {
   // v65: with pace blocks in the 'By workout' style, the set follows the block (see updatePaceMusic).
-  musicWanted = settings.musicStyle === 'daily' ? (today?.music || 'night') : 'night';
+  musicWanted = settings.musicStyle === 'daily' ? (today?.music || 'night') : synthSetNow();
   audio.setMusicSet(musicWanted);
   audio.setMusicMode(songAvailable && settings.musicStyle === 'song' ? 'song' : 'synth');
 }
@@ -459,6 +468,7 @@ function startWorkout() {
   acts = settings.moves.acts ? actPlan(workoutMinutes * 60) : []; actIdx = -1;
   ghost = loadGhosts()[workoutShape] || null; ghostSayAt = 0; // your last real run of this shape, to race
   boss = null; bossView.hide(true); repQuality = 1; bossRetreatSayAt = 0;
+  shuffleSet = null; // v70: Shuffle picks again each workout
   world.set(today?.world || 'grid'); ambience.set(today?.world || 'grid'); applyMusic();
   tierLog.length = 0; formSaidAt = -99;
   lastPhase = null; statusSince = 0; voicedStatus = null; coolDownAt = null; recoveryVoiced = false; last30Voiced = false; // (v57 never reset these: the last-30 and recovery lines only spoke in the first workout)
@@ -3995,7 +4005,7 @@ const options = new OptionsPanel({
     target: settings.targetBpm, minutes: settings.trainingMinutes, warmUp: settings.warmUpSeconds, profile: settings.profile, diag: settings.diag, source: sourceKind, sound: settings.sound,
     volume: Math.round(settings.volume * 10), challenge: settings.challenge,
     gameType: settings.gameType, moves: { ...settings.moves }, phase: controller.phase,
-    musicStyle: settings.musicStyle, songAvailable, voice: settings.voice !== false, voiceOk: coach.available, voicePack: VOICE_PACKS[settings.voicePack]?.label || 'Zira',
+    musicStyle: settings.musicStyle, synthSetName: settings.synthSet === 'shuffle' ? 'Shuffle' : MUSIC_SETS[settings.synthSet || 'night']?.name || 'Night', songAvailable, voice: settings.voice !== false, voiceOk: coach.available, voicePack: VOICE_PACKS[settings.voicePack]?.label || 'Zira',
     ranking: attribution.ranking().map((r) => ({ ...r, bpmPer10: Math.round(r.bpmPer10) })),
   }),
   act: (id) => {
@@ -4036,6 +4046,15 @@ const options = new OptionsPanel({
         applyMusic();
         saveSettings();
         break;
+      case 'music-set': { // v70: step through the synth styles (and Shuffle); picking one plays it
+        const i = SYNTH_CHOICES.indexOf(settings.synthSet || 'night');
+        settings.synthSet = SYNTH_CHOICES[(i + 1) % SYNTH_CHOICES.length];
+        shuffleSet = null;
+        if (settings.musicStyle !== 'synth') settings.musicStyle = 'synth';
+        applyMusic(); saveSettings();
+        say(`Music: ${settings.synthSet === 'shuffle' ? `Shuffle (${MUSIC_SETS[synthSetNow()].name} now)` : MUSIC_SETS[settings.synthSet].name}`, 2);
+        break;
+      }
       default:
         if (id.startsWith('move-')) toggleMove(id.slice(5));
         break;
@@ -5096,6 +5115,8 @@ window.pz = {
   },
   /** Test helper: press a board Test button (e.g. 'pace', 'twist', 'charge'). */
   test(key) { testMove(key); return this.state; },
+  /** v70 test helper: press an options-board button by id (e.g. 'music-set'). */
+  option(id) { options.hooks.act(id); options.draw(); return { musicStyle: settings.musicStyle, synthSet: settings.synthSet, playing: audio.musicSet }; },
   /** v68 test helpers: jump to a world's look, set off fireworks. */
   world(key) { world.set(key, true); ambience.set(key); return world.key; },
   cheer(n = 3) { ambience.cheer(n); },

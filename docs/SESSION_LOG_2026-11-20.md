@@ -217,3 +217,8 @@ skiing and squats-to-punch-ups weren't coming often; the tree came up like 6 tim
   trees 5.7 avg (worst 12) -> 2.9 (worst 5); distinct moves 17 -> 21; no same-move runs over 2.
   Also more squat-then-punch (base 0.45 -> 0.7) and skiing (0.1 -> 0.26, from intensity 0.4).
 Checks: 9 suites pass (old height tests updated to the scaled rule), emulator at 1.45 m clean.
+
+## v70 (2026-12-11) - more music
+- Gio: "we need more music options". Four new synth styles in js/audio.js, built to the same rules as the first four (in-key, no clashes, energy no higher than Night): Neon (F minor synthwave), Sunrise (G major bright house), Jungle (C minor broken beats), Lagoon (A major, calm and airy).
+- Options board: new "Synth style" row - tap to step Night > Harbour > Furnace > Storm > Neon > Sunrise > Jungle > Lagoon > Shuffle. Tapping it switches Music style to Synth and plays the style at the next bar. Shuffle picks a new style each workout. Saved in settings.synthSet.
+- pz.option(id) test hook presses a board button. Checked: all 9 choices play, no console errors; all 9 test suites pass (audio test now covers 8 sets).

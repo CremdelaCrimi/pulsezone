@@ -28,7 +28,7 @@ const attempt = (what, fn) => {
   try { return fn(); } catch (e) { check(false, `${what}: threw ${e?.message || e}`); return undefined; }
 };
 
-const KEYS = ['night', 'harbour', 'furnace', 'storm'];
+const KEYS = ['night', 'harbour', 'furnace', 'storm', 'neon', 'sunrise', 'jungle', 'lagoon']; // v70: + 4 sets
 const NEW_KEYS = KEYS.slice(1);
 const LANES = ['kick', 'clap', 'hat', 'bass', 'pluck', 'bell'];
 const STATUSES = ['NoSignal', 'Below', 'InZone', 'Above', 'SafetyBrake'];

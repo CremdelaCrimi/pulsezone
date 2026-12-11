@@ -2,7 +2,7 @@
 // (trigger = click). Also works on desktop with the mouse. The game pauses while it's open.
 import * as THREE from 'three';
 
-const W = 1024, H = 2250; // v65: +90 for the Test 5 row
+const W = 1024, H = 2340; // v65: +90 for the Test 5 row; v70: +90 for Synth style
 
 export class OptionsPanel {
   /**
@@ -130,6 +130,7 @@ export class OptionsPanel {
     label(s.songAvailable ? 'Music style' : 'Music style (no song file yet)');
     button('music-song', 'Song', 520, 130, s.musicStyle === 'song' && s.songAvailable); button('music-synth', 'Synth', 660, 130, s.musicStyle === 'synth' || (!s.songAvailable && s.musicStyle !== 'daily'));
     button('music-daily', 'By workout', 800, 175, s.musicStyle === 'daily'); y += R; // v58: each named workout has its own synth set
+    label('Synth style'); button('music-set', `${s.synthSetName || 'Night'}  (tap for next)`, 520, 420, s.musicStyle === 'synth'); y += R; // v70: 8 styles + Shuffle
     // Test tools for headset sessions: a diagnostics line on the scoreboard, and send-me-this-move buttons.
     // Test tools only show when Diag is on, so normal workouts get a tidy board.
     label('Test'); button('diag', s.diag ? 'Diag on' : 'Diag (test tools)', 175, s.diag ? 150 : 300, s.diag);
