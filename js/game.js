@@ -17,21 +17,21 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v71';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v71';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v71';
-import { BossView } from './bossview.js?v71';
-import { WorldView } from './worlds.js?v71';
-import { Ambience } from './ambience.js?v71'; // v68: particles + fireworks
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v71';
+} from './core.js?v72';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v72';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v72';
+import { BossView } from './bossview.js?v72';
+import { WorldView } from './worlds.js?v72';
+import { Ambience } from './ambience.js?v72'; // v68: particles + fireworks
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v72';
 import { HostLink } from './link.js?v9';
-import { PulsoidLink, pulsoidClientId, tokenFromInput } from './pulsoid.js?v71';
-import { AudioEngine, MUSIC_SETS } from './audio.js?v71';
+import { PulsoidLink, pulsoidClientId, tokenFromInput } from './pulsoid.js?v72';
+import { AudioEngine, MUSIC_SETS } from './audio.js?v72';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v71';
-import { loadTuning, createDevPanel } from './dev.js?v71';
-import { KneeLab } from './kneelab.js?v71';
-import { MovePicker } from './movepicker.js?v71';
+import { OptionsPanel } from './options.js?v72';
+import { loadTuning, createDevPanel } from './dev.js?v72';
+import { KneeLab } from './kneelab.js?v72';
+import { MovePicker } from './movepicker.js?v72';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing

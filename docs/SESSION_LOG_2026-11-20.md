@@ -229,3 +229,6 @@ Checks: 9 suites pass (old height tests updated to the scaled rule), emulator at
   - Needs a Pulsoid API client (pulsoid.net/ui/api-clients) with redirect URI https://cremdelacrimi.github.io/pulsezone/ ; its client id goes in PULSOID_CLIENT_ID (or ?pulsoid_client=ID once). Until then "Sign in" is disabled and the paste-token path works.
 - Bridge page: works for any watch or strap (not just Charge 6), shows how to turn on sharing per brand (Charge 6: start an exercise first), Android Chrome noted, Apple Watch tip, add-to-home-screen manifest. Pairing code, monitor, wake lock and auto-reconnect were already remembered.
 - test/pulsoid.test.mjs (16 checks). All 10 suites pass.
+
+## v72 (2026-12-11)
+- Pulsoid API client "PulseZone VR" registered on the user's Pulsoid account (redirect URIs /pulsezone/ and /pulsezone/index.html); its public client id is built in, so "Sign in with Pulsoid" works.

@@ -11,7 +11,7 @@
 // Pulsoid's device-code login would be nicer in a headset, but its endpoints send no CORS headers,
 // so a web page can't use it.
 
-export const PULSOID_CLIENT_ID = '';
+export const PULSOID_CLIENT_ID = 'acee12ec-b133-4aa4-85cc-531dae08ba0d'; // public client id ("PulseZone VR"); redirect URIs: /pulsezone/ and /pulsezone/index.html
 const TOKEN_KEY = 'pulsezone.pulsoid.token';
 const CLIENT_KEY = 'pulsezone.pulsoid.client';
 const STATE_KEY = 'pulsezone.pulsoid.state';

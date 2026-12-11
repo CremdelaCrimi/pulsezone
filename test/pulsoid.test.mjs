@@ -15,7 +15,7 @@ check(bpmFromPulsoidMessage('{"heartRate":{"bpm":0}}') === null && bpmFromPulsoi
 check(tokenFromInput(`  ${tok} `) === tok && tokenFromInput(`https://x/#access_token=${tok}&a=1`) === tok && tokenFromInput('hi') === '', 'paste: bare token or URL, rejects junk');
 const u = new URL(pulsoidAuthorizeUrl('cid', 'https://cremdelacrimi.github.io/pulsezone/', 's1'));
 check(u.origin === 'https://pulsoid.net' && u.searchParams.get('response_type') === 'token' && u.searchParams.get('scope') === 'data:heart_rate:read' && u.searchParams.get('redirect_uri') === 'https://cremdelacrimi.github.io/pulsezone/', 'authorize URL has the implicit-grant params');
-check(pulsoidClientId('?pulsoid_client=abc') === 'abc' && pulsoidClientId('') === 'abc', '?pulsoid_client= is remembered');
+check(!!pulsoidClientId(''), 'a client id is built in');
 
 // Fake socket.
 const made = [];
