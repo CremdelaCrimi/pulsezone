@@ -211,10 +211,10 @@ export function profileOffset(profile, t, total = 900) {
  * `mix` = the act whose move weights a pace uses; `open` = that side of the band also counts.
  */
 export const PACES = Object.freeze({
-  base: Object.freeze({ name: 'BASE', off: 0, mix: 'groove', sky: 0x07141f, glow: 0x3fd4ff }),
-  push: Object.freeze({ name: 'PUSH', off: 10, mix: 'burn', sky: 0x1a1006, glow: 0xffa53d }),
-  allout: Object.freeze({ name: 'ALL OUT', off: 18, mix: 'fight', open: 'up', sky: 0x22050b, glow: 0xff3b4f }),
-  recover: Object.freeze({ name: 'RECOVER', off: -12, mix: 'groove', open: 'down', sky: 0x0c0a24, glow: 0x8f7dff }),
+  base: Object.freeze({ name: 'BASE', off: 0, mix: 'groove', sky: null, glow: 0x3fd4ff }), // v75: Base = the world's own sky
+  push: Object.freeze({ name: 'PUSH', off: 10, mix: 'burn', sky: 0x3a2008, glow: 0xffa53d }), // v75: brighter skies (Morty: Base and Push looked the same)
+  allout: Object.freeze({ name: 'ALL OUT', off: 18, mix: 'fight', open: 'up', sky: 0x4a0612, glow: 0xff3b4f }),
+  recover: Object.freeze({ name: 'RECOVER', off: -12, mix: 'groove', open: 'down', sky: 0x1c1650, glow: 0x8f7dff }),
 });
 export const PACE_LEAD = 30, PACE_RAMP = 20, PACE_GRACE = 30;
 /**
@@ -242,8 +242,9 @@ export function paceLookAt(plan, t) {
 }
 /** Block layouts for a 15-minute training block (seconds); shorter or longer workouts scale. */
 export const PACE_LAYOUTS = Object.freeze({
-  steady: [['base', 180], ['push', 90], ['base', 180], ['push', 90], ['base', 150], ['push', 60], ['base', 150]],
-  waves: [['base', 150], ['push', 120], ['base', 120], ['push', 120], ['recover', 75], ['base', 105], ['push', 120], ['base', 90]],
+  // v75: every shape has all four blocks (Morty: All out and Recover never turned up in Steady).
+  steady: [['base', 150], ['push', 90], ['base', 120], ['allout', 45], ['recover', 75], ['base', 120], ['push', 75], ['base', 120]],
+  waves: [['base', 150], ['push', 120], ['base', 120], ['push', 75], ['allout', 45], ['recover', 75], ['base', 105], ['push', 120], ['base', 90]],
   build: [['base', 180], ['push', 120], ['base', 120], ['push', 90], ['allout', 45], ['recover', 75], ['base', 120], ['push', 60], ['allout', 45], ['base', 45]],
 });
 /** The blocks for a workout shape and training length: [{ pace, start, end }]. Under 8 min: one Base block (blocks would be too short to feel). */

@@ -17,21 +17,21 @@ import {
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v74';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v74';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v74';
-import { BossView } from './bossview.js?v74';
-import { WorldView } from './worlds.js?v74';
-import { Ambience } from './ambience.js?v74'; // v68: particles + fireworks
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v74';
+} from './core.js?v75';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v75';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v75';
+import { BossView } from './bossview.js?v75';
+import { WorldView } from './worlds.js?v75';
+import { Ambience } from './ambience.js?v75'; // v68: particles + fireworks
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v75';
 import { HostLink } from './link.js?v9';
-import { PulsoidLink, pulsoidClientId, tokenFromInput } from './pulsoid.js?v74';
-import { AudioEngine, MUSIC_SETS } from './audio.js?v74';
+import { PulsoidLink, pulsoidClientId, tokenFromInput } from './pulsoid.js?v75';
+import { AudioEngine, MUSIC_SETS } from './audio.js?v75';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v74';
-import { loadTuning, createDevPanel } from './dev.js?v74';
-import { KneeLab } from './kneelab.js?v74';
-import { MovePicker } from './movepicker.js?v74';
+import { OptionsPanel } from './options.js?v75';
+import { loadTuning, createDevPanel } from './dev.js?v75';
+import { KneeLab } from './kneelab.js?v75';
+import { MovePicker } from './movepicker.js?v75';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
@@ -558,10 +558,11 @@ function addNote(label) {
 function testMove(key) {
   if (controller.phase === Phase.Finished) startWorkout();
   if (key === 'shift') { forceShiftNext = true; say('Test: side shift coming', 2); return; }
-  if (key === 'pace') { // v65 (Morty: blocks untestable in a short run): jump to 32 s before the next pace block
+  if (key === 'pace' || key.startsWith('pace-')) { // v65 (Morty: blocks untestable in a short run): jump to 32 s before the next pace block
     const c = controller, plan = c.phase === Phase.Training ? c.pacePlan : null;
     if (!plan) { say(c.s.blocks ? 'Pace blocks run in training, in workouts of 8 minutes or more' : 'Pace blocks are off (Blocks on the board)', 2); return; }
-    const i = paceAt(plan, c.phaseElapsedSeconds + PACE_LEAD), nx = plan.find((b, j) => j > i && b.pace !== plan[i].pace);
+    const want = key.slice(5); // v75: 'pace-allout' / 'pace-recover' go to the next block of that pace
+    const i = paceAt(plan, c.phaseElapsedSeconds + PACE_LEAD), nx = plan.find((b, j) => j > i && b.pace !== plan[i].pace && (!want || b.pace === want));
     if (!nx) { say('Test: this is the last pace block', 2); return; }
     c.phaseElapsedSeconds = Math.max(c.phaseElapsedSeconds, nx.start - PACE_LEAD - 2);
     say(`Test: ${PACES[nx.pace].name} block next`, 2); logEvent('test', { what: 'pace', to: nx.pace });
@@ -1375,13 +1376,15 @@ function updateStations(dt, xr, head) {
     }
     if (s.coach) { s.coach.group.visible = s.arrived; if (s.arrived) poseMoveCoach(s, head); } // v56: not while it flies in (Gio: it hid the orbs before it)
     s.label.lookAt(camera.getWorldPosition(sledTmp));
-    let what = { knee: s.stage ? 'PULL DOWN + KNEE UP!' : 'GRAB THE BAR', press: s.stage ? 'PRESS IT UP!' : 'SQUAT LOW',
-      chop: s.p.moveAt != null ? 'OTHER SIDE...' : s.stage ? `CHOP ${TILT_WORD[s.p.tilt]}!` : `HANDS AT THE LIGHT  ·  ${TILT_WORD[s.p.tilt]}`,
-      tiptoe: s.stage ? 'SWEEP UP TO BOTH STARS!' : 'ARMS DOWN BY YOUR SIDES',
+    // v75: every box starts with the station's name (Morty), and arm jacks says the whole move, not
+    // "arms down" while the coach's arms are up.
+    let what = { knee: s.stage ? 'KNEE DRIVE: PULL DOWN + KNEE UP!' : 'KNEE DRIVE: GRAB THE BAR', press: s.stage ? 'WALL BALL: PRESS IT UP!' : 'WALL BALL: SQUAT LOW',
+      chop: s.p.moveAt != null ? 'TREE CHOP: OTHER SIDE...' : s.stage ? `TREE CHOP: CHOP ${TILT_WORD[s.p.tilt]}!` : `TREE CHOP: HANDS AT THE LIGHT  ·  ${TILT_WORD[s.p.tilt]}`,
+      tiptoe: s.stage ? 'ARM JACKS: SWEEP UP TO BOTH STARS!' : 'ARM JACKS: FROM YOUR SIDES UP TO THE STARS',
       kettle: s.stage ? 'HAMMER SWING: SNAP YOUR HIPS - UP!' : 'HAMMER SWING: HINGE DOWN + GRAB IT LOW',
-      twist: s.stage ? `TWIST ${s.p.side < 0 ? 'LEFT' : 'RIGHT'}!  ·  ${s.reps}/${s.need}` : 'BOTH HANDS ON THE CORE  ·  HALF SQUAT' }[s.key]; // v65: named (Morty: it showed unnamed)
+      twist: s.stage ? `TWIST ${s.p.side < 0 ? 'LEFT' : 'RIGHT'}!  ·  ${s.reps}/${s.need}` : 'CORE TWIST: BOTH HANDS ON THE CORE  ·  HALF SQUAT' }[s.key]; // v65: named (Morty: it showed unnamed)
     // Rounds: one cue, the coach's, which flips with the beat (Morty: "SQUAT LOW" and "DRIVE UP + PRESS" fought).
-    if (s.round) what = `${(s.coach?.text || what).replace('DRIVE UP + PRESS', 'DRIVE UP + PRESS!')}  ·  ${Math.ceil(Math.max(0, s.duration - s.held))}s`;
+    if (s.round) what = `WALL BALL: ${(s.coach?.text || what).replace('DRIVE UP + PRESS', 'DRIVE UP + PRESS!')}  ·  ${Math.ceil(Math.max(0, s.duration - s.held))}s`;
     if (!renderer.xr.isPresenting) what += '  ·  click = rep'; // desktop: say what the input is (Morty)
     const left = s.arrived ? Math.max(0, s.duration - s.held) : s.duration;
     const beatFlash = (s.round || s.beat) && s.arrived && gameTime - s.beatAt < 0.18; // the beat has a face: the label flashes white
@@ -1418,10 +1421,10 @@ const MC_KNEE_PULL = mcPose({ // left knee up (mirrored for the right)
   kneeL: [-0.1, 0.98, 0.42], ankleL: [-0.1, 0.58, 0.32],
 });
 const MC_PRESS_HOLD = mcPose({ elL: [-0.24, 1.12, 0.12], elR: [0.24, 1.12, 0.12], haL: [-0.12, 1.22, 0.28], haR: [0.12, 1.22, 0.28] });
-const MC_PRESS_SQUAT = mcPose({
-  head: [0, 1.24, 0.14], neck: [0, 1.08, 0.07], pelvis: [0, 0.62, -0.2], hipL: [-0.11, 0.62, -0.2], hipR: [0.11, 0.62, -0.2],
-  kneeL: [-0.16, 0.5, 0.24], kneeR: [0.16, 0.5, 0.24], shL: [-0.19, 1.05, 0.05], shR: [0.19, 1.05, 0.05],
-  elL: [-0.25, 0.84, 0.18], elR: [0.25, 0.84, 0.18], haL: [-0.12, 0.92, 0.36], haR: [0.12, 0.92, 0.36],
+const MC_PRESS_SQUAT = mcPose({ // v75: a deep squat, thighs level, chest up (Morty: the legs stayed straight)
+  head: [0, 1.12, 0.2], neck: [0, 0.97, 0.12], pelvis: [0, 0.5, -0.26], hipL: [-0.12, 0.5, -0.26], hipR: [0.12, 0.5, -0.26],
+  kneeL: [-0.18, 0.46, 0.22], kneeR: [0.18, 0.46, 0.22], shL: [-0.19, 0.94, 0.1], shR: [0.19, 0.94, 0.1],
+  elL: [-0.25, 0.74, 0.24], elR: [0.25, 0.74, 0.24], haL: [-0.12, 0.82, 0.4], haR: [0.12, 0.82, 0.4],
 });
 const MC_PRESS_UP = mcPose({ head: [0, 1.63, -0.01], elL: [-0.21, 1.72, 0.03], elR: [0.21, 1.72, 0.03], haL: [-0.1, 1.98, 0.05], haR: [0.1, 1.98, 0.05] });
 const MC_CHOP_HIGH = mcPose({ // wound up by the right shoulder (mirrored for the left); horizontal since v56
@@ -1450,9 +1453,9 @@ const MC_TOES = mcRaise(mcPose({ elR: [0.21, 1.72, 0.03], haR: [0.15, 1.98, 0.06
 const MOVE_COACH = { // [phase 0..1, pose, caption from here on]
   // v74: each caption starts when its motion starts (Morty caught 'ARMS DOWN' over raised arms), and
   // `view` turns the coach side-on for hinge and knee moves so you can see them.
-  knee: { cycle: 2.2, prop: 'bar', view: -1.2, frames: [[0, MC_KNEE_UP, 'GRAB THE BAR'], [0.3, MC_KNEE_UP, 'PULL DOWN + KNEE UP'], [0.55, MC_KNEE_PULL], [0.75, MC_KNEE_PULL, 'BACK UP TALL'], [1, MC_KNEE_UP]] },
-  press: { cycle: 2.6, prop: 'ball', view: -0.45, frames: [[0, MC_PRESS_HOLD, 'SQUAT LOW'], [0.12, MC_PRESS_HOLD], [0.4, MC_PRESS_SQUAT], [0.5, MC_PRESS_SQUAT, 'DRIVE UP + PRESS'], [0.7, MC_PRESS_UP], [0.82, MC_PRESS_UP, 'BRING IT DOWN'], [1, MC_PRESS_HOLD]] },
-  chop: { cycle: 1.6, prop: 'orb', view: -0.3, frames: [[0, MC_CHOP_HIGH, 'HANDS BY YOUR SHOULDER'], [0.3, MC_CHOP_HIGH, 'SWING ACROSS THE TREE'], [0.5, MC_CHOP_LOW], [0.7, MC_CHOP_LOW, 'WIND UP AGAIN'], [1, MC_CHOP_HIGH]] },
+  knee: { cycle: 2.2, prop: 'bar', view: -1.2, frames: [[0, MC_KNEE_UP, 'GRAB THE BAR'], [0.12, MC_KNEE_UP, 'PULL DOWN + KNEE UP'], [0.32, MC_KNEE_PULL], [0.72, MC_KNEE_PULL, 'BACK UP TALL'], [1, MC_KNEE_UP]] }, // v75: holds the pulled pose longest (Morty only ever caught the start)
+  press: { cycle: 2.6, prop: 'ball', view: -1.0, frames: [[0, MC_PRESS_HOLD, 'SQUAT LOW'], [0.06, MC_PRESS_HOLD], [0.28, MC_PRESS_SQUAT], [0.5, MC_PRESS_SQUAT, 'DRIVE UP + PRESS'], [0.7, MC_PRESS_UP], [0.82, MC_PRESS_UP, 'BRING IT DOWN'], [1, MC_PRESS_HOLD]] },
+  chop: { cycle: 1.6, prop: 'orb', view: -0.3, at: [1.45, -2.2], frames: [[0, MC_CHOP_HIGH, 'HANDS BY YOUR SHOULDER'], [0.3, MC_CHOP_HIGH, 'SWING ACROSS THE TREE'], [0.5, MC_CHOP_LOW], [0.7, MC_CHOP_LOW, 'WIND UP AGAIN'], [1, MC_CHOP_HIGH]] },
   kettle: { cycle: 1.8, prop: 'orb', view: -1.25, frames: [[0, MC_KETTLE_LOW, 'HINGE + GRAB LOW'], [0.25, MC_KETTLE_LOW, 'SNAP HIPS - SMASH'], [0.5, MC_KETTLE_UP], [0.7, MC_KETTLE_UP, 'HINGE BACK DOWN'], [1, MC_KETTLE_LOW]] },
   twist: { cycle: 2.0, prop: 'orb', view: -0.2, frames: [[0, MC_TWIST_MID, 'TWIST TO THE RIGHT GATE'], [0.25, MC_TWIST], [0.5, MC_TWIST_MID, 'TWIST TO THE LEFT GATE'], [0.75, MC_TWIST_L], [1, MC_TWIST_MID]] }, // v65
   tiptoe: { cycle: 1.6, prop: 'star', view: -0.25, frames: [[0, MC_BASE], [0.15, MC_BASE, 'ARMS UP TO BOTH STARS'], [0.5, MC_JACK_UP], [0.65, MC_JACK_UP, 'ARMS DOWN TO YOUR SIDES'], [1, MC_BASE]] }, // v63 arm jacks
@@ -1478,7 +1481,8 @@ function makeMoveCoach(key) {
 }
 function poseMoveCoach(s, head) {
   const c = s.coach, mv = MOVE_COACH[s.key];
-  c.group.position.set(centerX + 0.85, 0, head.z - 2.7);
+  const at = mv.at || [0.85, -2.7]; // v75: per move (the tree chop coach stood behind the trunk)
+  c.group.position.set(centerX + at[0], 0, head.z + at[1]);
   c.group.rotation.y = mv.view ?? -0.5;
   const mirror = s.key === 'knee' ? kneeLeg === 'right' : s.key === 'chop' ? s.p.side < 0 : false;
   if (s.coachT0 === undefined) s.coachT0 = gameTime;
@@ -4092,7 +4096,7 @@ const options = new OptionsPanel({
       case 'note-slam': case 'note-guard': case 'note-fast': case 'note-great': addNote(NOTE_LABEL[id]); options.toggle(false); break;
       case 'test-guard': case 'test-sweep': case 'test-combo': case 'test-shift': case 'test-hammer':
       case 'test-heavy': case 'test-sled': case 'test-barrage': case 'test-bag': case 'test-ropes': case 'test-wall':
-      case 'test-knee': case 'test-press': case 'test-chop': case 'test-tiptoe': case 'test-kettle': case 'test-twist': case 'test-pace': case 'test-charge': case 'test-boss': testMove(id.slice(5)); options.toggle(false); break;
+      case 'test-knee': case 'test-press': case 'test-chop': case 'test-tiptoe': case 'test-kettle': case 'test-twist': case 'test-pace': case 'test-pace-allout': case 'test-pace-recover': case 'test-charge': case 'test-boss': testMove(id.slice(5)); options.toggle(false); break;
       case 'end': endPressed(); options.toggle(false); break;
       case 'save': saveWorkoutData(); break;
       case 'close': options.toggle(false); break;
@@ -5021,11 +5025,12 @@ function frame(time) {
   const look = controller.phase === Phase.Training ? paceLookAt(controller.pacePlan, controller.phaseElapsedSeconds) : null;
   if (look) { paceGlowTarget.set(PACES[look].glow); paceGlowNow.lerp(paceGlowTarget, 1 - Math.exp(-rawDt / 3)); paceGlowAmt = Math.min(1, paceGlowAmt + rawDt / 3); }
   else paceGlowAmt = Math.max(0, paceGlowAmt - rawDt / 3);
-  if (look) actSkyTarget.set(PACES[look].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.18); // v74: the block's sky wins (Morty: blocks didn't read from the world)
+  if (look && PACES[look].sky == null) actSkyTarget.copy(world.sky); // v75: Base is the world as it is
+  else if (look) actSkyTarget.set(PACES[look].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.12); // v74: the block's sky wins (Morty: blocks didn't read from the world)
   else if (actNow() && controller.phase === Phase.Training) actSkyTarget.set(ACTS[actNow()].sky).lerp(world.sky, world.key === 'grid' ? 0 : 0.6);
   else actSkyTarget.copy(world.sky);
   actSkyNow.lerp(actSkyTarget, 1 - Math.exp(-rawDt / 3)); // ~3 s fade into each act's sky
-  const zc = skyTmp.set(ZONE_COLOR[controller.phase === Phase.Finished ? 'NoSignal' : controller.status]).multiplyScalar(0.03 * (1 - 0.5 * zoneAmt)).add(actSkyNow).lerp(zoneSky, 0.5 * zoneAmt);
+  const zc = skyTmp.set(ZONE_COLOR[controller.phase === Phase.Finished ? 'NoSignal' : controller.status]).multiplyScalar(0.03 * (1 - 0.5 * zoneAmt)).add(actSkyNow).lerp(zoneSky, (look && look !== 'base' ? 0.15 : 0.5) * zoneAmt); // v75: in-zone warmth doesn't wash out a pace sky
   scene.background.lerp(zc, 1 - Math.exp(-rawDt * 2));
   if (hitFlash > 0) { scene.background.lerp(HIT_RED, hitFlash * 0.6); hitFlash = Math.max(0, hitFlash - rawDt * 3); }
   scene.fog.color.copy(scene.background);

@@ -241,3 +241,9 @@ Checks: 9 suites pass (old height tests updated to the scaled rule), emulator at
 - Coach figures act out the moves: captions start when their motion starts (no more "ARMS DOWN" over raised arms); hinge and knee moves are shown side-on; the core twist turns the shoulders and sits deeper; the sled coach tucks deep; the coach's hands are in your hand colours; a little bigger and nearer. The lit core-twist gate is now gold and bigger.
 - Pace blocks have a look and a sound: the block's sky wins over the world's; particles tint to the block colour and speed up (All out 2.8x) or slow down (Recover 0.45x); Recover drops kick, clap and hats (pad, bass, heartbeat only), Push and All out run the busy hats.
 - Variety: move families (walls, ropes, stations, bursts, squats, hammer) - 2 of the last 5 picks from one family holds the rest of it back (x0.15). Coach phrases: 8 new lines (Zira clips), and none of the last two variants repeats.
+
+## v75 (2026-12-11): Morty's v74 re-check top 3
+- All four pace blocks in every shape: Steady and Waves now include one All out and a Recover, so an 8-minute workout reaches them. Diag Test 5 gets "All out" and "Recover" buttons (pz.test('pace-allout' | 'pace-recover')).
+- Pace skies readable: Base is the world's own sky; Push amber, All out deep red, Recover violet, about twice as bright as before; the in-zone warm tint no longer washes a pace sky out.
+- Coach legs: the wall-ball coach is side-on with a deep squat held longer; the knee-drive coach holds the knee-up pose for 40% of each rep; the tree-chop coach stands beside the trunk, not behind it.
+- Every station box starts with its name (KNEE DRIVE / WALL BALL / TREE CHOP / ARM JACKS / CORE TWIST / HAMMER SWING); arm jacks says "FROM YOUR SIDES UP TO THE STARS" instead of "ARMS DOWN". Test button renamed "Arm jacks".

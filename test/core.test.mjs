@@ -878,8 +878,10 @@ console.log('\n== v56: tree chop, slalom, duck-and-weave missiles');
     const base = p.filter((b) => b.pace === 'base').reduce((a, b) => a + b.end - b.start, 0);
     check(ok && base >= 0.4 * 900, `${shape}: blocks tile the 15 minutes with no gaps, at least 40% at Base (${Math.round(base)} s)`);
   }
-  check(PACE_LAYOUTS.build.filter(([k]) => k === 'allout').length === 2 && !PACE_LAYOUTS.steady.some(([k]) => k === 'allout' || k === 'recover'),
-    'Build climbs to two All outs; Steady is Base with short Pushes');
+  check(PACE_LAYOUTS.build.filter(([k]) => k === 'allout').length === 2 && PACE_LAYOUTS.steady.filter(([k]) => k === 'allout').length === 1,
+    'Build climbs to two All outs; Steady has one short All out');
+  for (const shape of ['steady', 'waves', 'build']) // v75 (Morty): every shape reaches all four blocks, even at 8 minutes
+    check(['base', 'push', 'allout', 'recover'].every((k) => paceBlocks(shape, 480).some((b) => b.pace === k)), `${shape}: all four blocks in 8 minutes`);
   const p20 = paceBlocks('build', 1200);
   check(Math.abs(p20[p20.length - 1].end - 1200) < 1e-6 && Math.abs((p20[4].end - p20[4].start) - 60) < 1e-6, 'longer workouts scale every block (20 min: the All out is 60 s)');
   check(paceBlocks('waves', 420).length === 1 && paceBlocks('waves', 420)[0].pace === 'base' && paceBlocks('waves', 480).length > 1, 'under 8 minutes: one Base block');

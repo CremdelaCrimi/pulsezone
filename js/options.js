@@ -138,9 +138,9 @@ export class OptionsPanel {
       button('test-knee', 'Knee', 335, 150); button('test-sweep', '2 ropes', 495, 150); button('test-hammer', 'Hammer', 655, 150); button('test-combo', 'Combo', 815, 160); y += R;
       label('Test 2'); button('test-heavy', 'Heavy', 175, 126); button('test-sled', 'Sled', 309, 126); button('test-barrage', 'Missiles', 443, 126);
       button('test-bag', 'Speed', 577, 126); button('test-ropes', 'Ropes', 711, 126); button('test-wall', 'Walls', 845, 130); y += R;
-      label('Test 3'); button('test-press', 'Press', 175, 150); button('test-chop', 'Chop', 335, 150); button('test-tiptoe', 'Jacks', 495, 150); button('test-charge', 'Charge', 655, 160); button('test-boss', 'Guardian', 825, 150); y += R;
+      label('Test 3'); button('test-press', 'Press', 175, 150); button('test-chop', 'Chop', 335, 150); button('test-tiptoe', 'Arm jacks', 495, 150); button('test-charge', 'Charge', 655, 160); button('test-boss', 'Guardian', 825, 150); y += R;
       label('Test 4'); button('test-kneelab', 'Knee lab (75 s)', 175, 260); button('test-kettle', 'Hammer swing', 445, 220); button('test-stance', 'Stance', 675, 150); button('test-twist', 'Twist', 835, 140); y += R; // v61: what the headset can tell about your legs
-      label('Test 5'); button('test-pace', 'Next pace block', 175, 260); y += R; // v65
+      label('Test 5'); button('test-pace', 'Next pace block', 175, 260); button('test-pace-allout', 'All out', 445, 160); button('test-pace-recover', 'Recover', 615, 160); y += R; // v65; v75 straight to a block (Morty: never reached All out / Recover)
       label('Note'); button('note-slam', 'Slam missed', 175, 200, false); button('note-guard', 'Rep missed', 385, 200, false);
       button('note-fast', 'Too fast', 595, 180, false); button('note-great', 'Felt great', 785, 190, false);
     }
