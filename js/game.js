@@ -13,28 +13,29 @@ import {
   STATIONS, STATION_STOP, STATION_WINDOW, HAMMER_GAP, kneeGrab, kneePulled, pressLoaded, pressDone, chopSwing, TREE_CHOP, SLALOM, slalomCount, BOMB_VOLLEY, barrageVolleys, tiptoeReached, tiptoeHeight,
   treeCut, pickTilt, coreTwist, twistBeat, TWIST, TREE_TILTS, TREE_SIDE, armJack, jackHeight, jackBeat, JACKS,
   kettleSwing, numberSteps, pickNumberCombo, STANCE, PUNCH_NAMES,
-  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, paceLookAt, paceMusic, lowPunchY, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
+  stationHold, wallBallBeat, wallBallGoal, WALLBALL, ACTS, actPlan, actAt, actWeights, PACES, PACE_LEAD, paceAt, paceLookAt, paceMusic, lowPunchY, bodyScale, weekSummary, weekDots, PLAN_SHAPES, CHARGE, chargeWanted, predictPeak, coastOver, landingVerdict,
   minPunchTravel, powerPunchSpeed, punchPower, bagPoints, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX, ROPE_TIER_MULT, ropeTier,
   lanePlan, laneFree, SPAWN_DISTANCE, COUNTER_DISTANCE,
   hitTier, HEAVY_BONUS, heavyChain, HEAVY_CHAIN, posePoints, poseHeld, POSE_RING_R, POSE_HOLD,
-} from './core.js?v68';
-import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v68';
-import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v68';
-import { BossView } from './bossview.js?v68';
-import { WorldView } from './worlds.js?v68';
-import { Ambience } from './ambience.js?v68'; // v68: particles + fireworks
-import { VoiceCoach, VOICE_PACKS } from './coach.js?v68';
+} from './core.js?v69';
+import { todayWorkout, actTitles, levelFor, levelUp, trailFor, trailUnlocked, BADGES, newBadges, ghostTrace, ghostDelta, ghostLabel, recoveryStory } from './progress.js?v69';
+import { BOSS, newBoss, bossTick, bossHit, bossLanding, bossSummary } from './boss.js?v69';
+import { BossView } from './bossview.js?v69';
+import { WorldView } from './worlds.js?v69';
+import { Ambience } from './ambience.js?v69'; // v68: particles + fireworks
+import { VoiceCoach, VOICE_PACKS } from './coach.js?v69';
 import { HostLink } from './link.js?v9';
-import { AudioEngine } from './audio.js?v68';
+import { AudioEngine } from './audio.js?v69';
 import { HeartThermometer } from './thermo.js?v7';
-import { OptionsPanel } from './options.js?v68';
-import { loadTuning, createDevPanel } from './dev.js?v68';
-import { KneeLab } from './kneelab.js?v68';
-import { MovePicker } from './movepicker.js?v68';
+import { OptionsPanel } from './options.js?v69';
+import { loadTuning, createDevPanel } from './dev.js?v69';
+import { KneeLab } from './kneelab.js?v69';
+import { MovePicker } from './movepicker.js?v69';
 
 const params = new URLSearchParams(location.search);
 const SMOKE = params.has('smoke');            // automated play-through for testing
 const BASE_SPEED = Number(params.get('speed')) || 1;
+const DESK_EYE = Math.min(2, Math.max(1.1, Number(params.get('eye')) || 1.6)); // v69: ?eye=1.45 tries a shorter player on desktop
 const PHONE_TIMEOUT = 6;                       // seconds without phone readings before estimating (controller gives up at 8)
 
 // Desktop VR emulator, for testing on a computer: ?emulate loads Meta's Immersive Web Emulation
@@ -181,7 +182,7 @@ const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerH
 const rig = new THREE.Group();
 rig.add(camera);
 scene.add(rig);
-camera.position.set(0, 1.6, 0);
+camera.position.set(0, DESK_EYE, 0);
 
 scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1a2a, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.4);
@@ -319,7 +320,8 @@ renderer.xr.addEventListener('sessionstart', () => {
   const session = renderer.xr.getSession();
   for (const ev of ['selectstart', 'squeezestart']) session?.addEventListener(ev, unlockAudio);
 });
-renderer.xr.addEventListener('sessionend', () => { camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0); attachFistsForMode(); centerX = 0; });
+renderer.xr.addEventListener('sessionstart', () => { standingSeen = false; }); // v69: re-measure height in the headset
+renderer.xr.addEventListener('sessionend', () => { standingSeen = false; camera.position.set(0, DESK_EYE, 0); camera.rotation.set(0, 0, 0); attachFistsForMode(); centerX = 0; });
 attachFistsForMode();
 
 function pulse(fist, strength = 0.6, ms = 40) {
@@ -466,7 +468,7 @@ function startWorkout() {
   stance = 'orthodox'; stanceNext = null; lastNumbers = ''; stanceFeet.visible = false;
   paceIdx = -1; paceNextIdx = -1;
   Object.assign(tstat, { slams: 0, slamHits: 0, aboveSec: 0, flatSec: 0, notes: [], landings: [] }); pendingNote = '';
-  punchTimes = []; powerExplained = false; lessonAt = -99; chain.n = 0; chain.lit = false; chain.best = 0;
+  punchTimes = []; powerExplained = false; lessonAt = -99; recentPicks = []; pickCounts = {}; chain.n = 0; chain.lit = false; chain.best = 0;
   zoneStreak = 0; longestStreak = 0; streakFlash = 0; trend = trendShown = projSmooth = null; trendFor = 0;
   summaryBoard.visible = false; lastSummary = null;
   clearObstacles();
@@ -728,6 +730,12 @@ let spawnTimer = 0;
 // Lane timeline: booked arrival slots so obstacles never crowd each other (see lanePlan in core.js).
 let lane = [];
 let queuedActivity = null, queuedFor = 0;
+// v69: what the picker has sent this workout, for variety (most recent first; counts per key).
+let recentPicks = [], pickCounts = {};
+function notePick(key) {
+  recentPicks.unshift(key); if (recentPicks.length > 3) recentPicks.length = 3;
+  pickCounts[key] = (pickCounts[key] || 0) + 1;
+}
 let shiftPlan = null, shiftReadyAt = 0, shiftSaid = '';      // side shift (footwork) window, in arrival time
 // Test-session stats for the end-board report (Diag on) and bookmarks ('Note' buttons) for the CSV.
 const tstat = { slams: 0, slamHits: 0, aboveSec: 0, flatSec: 0, notes: [] };
@@ -783,7 +791,7 @@ const poseRingGeo = new THREE.TorusGeometry(POSE_RING_R, 0.025, 8, 28);
 const poseRingMat = { left: new THREE.MeshBasicMaterial({ color: HAND_COLOR.left }), right: new THREE.MeshBasicMaterial({ color: HAND_COLOR.right }), held: new THREE.MeshBasicMaterial({ color: 0x4dff73 }) };
 /** A pose wall's shape: the full lane with a body-shaped hole (head circle, torso, two arms out to the rings). */
 function poseShape(pose, standing) {
-  const W = 1.3, TOP = Math.max(2.4, standing + 0.6);
+  const W = 1.3, TOP = Math.max(2.4, standing + 0.6 * bk);
   const shape = new THREE.Shape([[-W, 0], [W, 0], [W, TOP], [-W, TOP]].map(([x, y]) => new THREE.Vector2(x + centerX, y)));
   const [hx, hy] = pose.head;
   const hole = new THREE.Path();
@@ -857,13 +865,13 @@ function spawnOrb(head, standing, activity, opts = {}) {
     hammerHand = hammerHand === 'left' ? 'right' : 'left';
     hand = hammerHand; x = hand === 'left' ? -0.12 : 0.12; swing = 'down';
   }
-  const chest = standing - 0.35;
-  const y = opts.y ?? (activity === 'hammer' ? standing - 0.45 : activity === 'low'
+  const chest = standing - 0.35 * bk;
+  const y = opts.y ?? (activity === 'hammer' ? standing - 0.45 * bk : activity === 'low'
     ? lowPunchY(standing, Math.random())   // v66: waist height (was knee): squat and punch
     : power ? chest + (Math.random() - 0.5) * 0.15
-      : Math.max(0.6, punchY(standing, 'plain', { spread: d.verticalSpread, u: Math.random() }))); // v64: one centre line
+      : Math.max(0.6 * bk, punchY(standing, 'plain', { spread: d.verticalSpread, u: Math.random() }))); // v64: one centre line
   const group = new THREE.Group();
-  group.position.set(centerX + x + (opts.shift || 0), y, head.z - (opts.dist ?? SPAWN_DISTANCE) - (opts.behind || 0));
+  group.position.set(centerX + x * bk + (opts.shift || 0), y, head.z - (opts.dist ?? SPAWN_DISTANCE) - (opts.behind || 0));
   const baseMat = power ? (hand === 'left' ? MAT.powerL : MAT.powerR) : MAT[hand];
   const mesh = new THREE.Mesh(power ? powerGeo : activity === 'hammer' ? hammerGeo : orbGeo, baseMat);
   mesh.scale.setScalar(activity === 'hammer' ? 0.15 : r);
@@ -896,7 +904,7 @@ function spawnOrb(head, standing, activity, opts = {}) {
  */
 function spawnHammers(head, standing) {
   const low = difficulty.intensity > 0.35 && Math.random() < 0.4;
-  const y = low ? lowPunchY(standing, 0.3) : standing - 0.45; // v66: low pads at waist height
+  const y = low ? lowPunchY(standing, 0.3) : standing - 0.45 * bk; // v66: low pads at waist height
   for (const k of [0, 1]) spawnOrb(head, standing, 'hammer', { y, behind: k * difficulty.orbSpeed * HAMMER_GAP });
   if (low) say('SQUAT + HAMMER FISTS!', 1);
 }
@@ -912,7 +920,7 @@ function spawnPair(head, standing, finish = 'up') {
   const lowX = side * (0.12 + Math.random() * 0.15);
   const lowY = lowPunchY(standing, Math.random());
   const highX = -side * (0.08 + Math.random() * 0.12);
-  const highY = standing + 0.1 + Math.random() * 0.08;
+  const highY = standing + 0.1 * bk + Math.random() * 0.08;
   const lowHand = side < 0 ? 'left' : 'right';
   const highHand = lowHand === 'left' ? 'right' : 'left';
   const gap = d.orbSpeed * 0.85;
@@ -983,15 +991,15 @@ function slideGuides(s) { for (const gd of s.p.guides || []) gd.ghost.position.l
 const TILT_WORD = { down: 'HIGH TO LOW', flat: 'STRAIGHT ACROSS', up: 'LOW TO HIGH' };
 function placeChop(s) {
   const p = s.p, T = TREE_TILTS[p.tilt], C = TREE_SIDE;
-  p.home.set(p.side * C.startX, s.base + T.startY, 0.05);
+  p.home.set(p.side * C.startX * bk, s.base + T.startY * bk, 0.05); // v69: scaled to you
   p.orb.position.copy(p.home);
-  p.hip.position.set(-p.side * C.endX, s.base + T.endY, 0.05); // where the swing ends (kept as 'hip' for the test hooks)
+  p.hip.position.set(-p.side * C.endX * bk, s.base + T.endY * bk, 0.05); // where the swing ends (kept as 'hip' for the test hooks)
   for (const gd of p.guides) disposeGuide(gd);
   p.guides = [stationGuide(p.home, p.hip.position, p.guideMat)];
   s.group.add(p.guides[0].group);
   // The cut mark: where the swing's line crosses the trunk, at the swing's angle.
   const f = (C.startX + C.trunkX) / (C.startX + C.endX); // the trunk is on the far side
-  p.cut.position.set(0, s.base + T.startY + f * (T.endY - T.startY), 0.09);
+  p.cut.position.set(0, s.base + (T.startY + f * (T.endY - T.startY)) * bk, 0.09);
   p.cut.rotation.z = Math.atan((T.endY - T.startY) / (-p.side * (C.startX + C.endX)));
 }
 const STATION_SAY = {
@@ -1014,7 +1022,7 @@ function spawnStation(head, standing, key) {
     p.bar = new THREE.Group();
     p.bar.add(new THREE.Mesh(kneeBarGeo, stationMat));
     for (const sx of [-1, 1]) { const g = new THREE.Mesh(kneeGripGeo, stationMat); g.position.x = sx * 0.25; p.bar.add(g); }
-    p.home = new THREE.Vector3(0, base + 0.15, 0);
+    p.home = new THREE.Vector3(0, base + 0.15 * bk, 0);
     p.bar.position.copy(p.home);
     p.knee = new THREE.Mesh(kneeRingGeo, glow()); // where to bring your knee: a cue only (knees can't be tracked)
     p.knee.position.set(kneeLeg === 'left' ? -0.12 : 0.12, 0.62, 0.2);
@@ -1023,16 +1031,16 @@ function spawnStation(head, standing, key) {
     p.kneeArrow.position.set(p.knee.position.x, 0.42, 0.2);
     const gm = glow(); gm.opacity = 0.8;
     // Pull-down guides from each end of the bar to your waist, like the hook arrows.
-    p.guides = [-1, 1].map((sx) => stationGuide(new THREE.Vector3(sx * 0.25, base + 0.1, 0), new THREE.Vector3(sx * 0.22, base - 0.5, 0.12), gm));
+    p.guides = [-1, 1].map((sx) => stationGuide(new THREE.Vector3(sx * 0.25, base + 0.1 * bk, 0), new THREE.Vector3(sx * 0.22, base - 0.5 * bk, 0.12), gm));
     group.add(p.bar, p.knee, p.kneeArrow, ...p.guides.map((gd) => gd.group));
   } else if (key === 'press') {
     p.ball = new THREE.Mesh(pressBallGeo, stationMat);
-    p.home = new THREE.Vector3(0, base - 0.45, 0);
+    p.home = new THREE.Vector3(0, base - 0.45 * bk, 0);
     p.ball.position.copy(p.home);
     p.ring = new THREE.Mesh(ceilingRingGeo, glow()); // the target on the "ceiling"
-    p.ring.position.set(0, base + 0.5, 0);
+    p.ring.position.set(0, base + 0.5 * bk, 0);
     const gm = glow(); gm.opacity = 0.8;
-    p.guides = [stationGuide(new THREE.Vector3(0, base - 0.25, 0), new THREE.Vector3(0, base + 0.42, 0), gm)]; // drive it UP
+    p.guides = [stationGuide(new THREE.Vector3(0, base - 0.25 * bk, 0), new THREE.Vector3(0, base + 0.42 * bk, 0), gm)]; // drive it UP
     p.guides[0].group.visible = false; // shows once you're down in the squat
     group.add(p.ball, p.ring, p.guides[0].group);
   } else if (key === 'chop') {
@@ -1060,13 +1068,13 @@ function spawnStation(head, standing, key) {
   } else if (key === 'kettle') {
     // Hammer swing (v62): grip low between your knees (but never under 42 cm off the floor), the bag
     // top out in front at chest height. Swing from one to the other.
-    p.home = new THREE.Vector3(0, Math.max(0.42, base - 1.0), 0.12);
+    p.home = new THREE.Vector3(0, Math.max(0.42 * bk, base - 1.0 * bk), 0.12);
     p.hammer = new THREE.Group();
     const headM = new THREE.Mesh(kettleHeadGeo, axeMat); headM.position.y = 0.47;
     p.hammer.add(new THREE.Mesh(kettleHandleGeo, treeBarkMat), headM);
     p.hammer.position.copy(p.home);
     p.bag = new THREE.Group();
-    p.bagY = base - 0.38;
+    p.bagY = base - 0.38 * bk;
     p.bag.position.set(0, p.bagY, -0.32);
     p.bag.add(new THREE.Mesh(kettleBagGeo, kettleBagMat));
     p.top = new THREE.Mesh(kettleTopGeo, glow()); p.top.position.y = 0.005; p.bag.add(p.top);
@@ -1078,9 +1086,9 @@ function spawnStation(head, standing, key) {
   } else if (key === 'twist') {
     // Core twist (v65): a glowing core to hold in both hands at belly height and a gate on each side;
     // the lit gate flips with every twist. Feet stay planted: the trunk turns, the hands carry the core.
-    p.home = new THREE.Vector3(0, base - 0.55, 0.05);
+    p.home = new THREE.Vector3(0, base - 0.55 * bk, 0.05);
     p.core = new THREE.Mesh(orbGeo, glow()); p.core.material.color.set(0xffc04d); p.core.scale.setScalar(0.11); p.core.position.copy(p.home);
-    p.gates = [-1, 1].map((sx) => { const m = new THREE.Mesh(twistGateGeo, glow()); m.position.set(sx * (TWIST.gateX + 0.07), base - 0.55, 0.05); group.add(m); return m; });
+    p.gates = [-1, 1].map((sx) => { const m = new THREE.Mesh(twistGateGeo, glow()); m.position.set(sx * (TWIST.gateX + 0.07) * bk, base - 0.55 * bk, 0.05); group.add(m); return m; });
     p.side = Math.random() < 0.5 ? -1 : 1; p.twist = { held: false }; p.flashAt = -9;
     p.guides = [];
     group.add(p.core);
@@ -1088,14 +1096,14 @@ function spawnStation(head, standing, key) {
     // Arm jacks (v63, replaces the one-hand tiptoe reach; key kept): a star up and out on each side,
     // an arrow from each hip up to it, 5 jacks on a beat.
     const h = jackHeight(reachUp);
-    p.stars = [-1, 1].map((sx) => { const m = new THREE.Mesh(tipStarGeo, stationMat); m.position.set(sx * JACKS.x, base + h, 0.05); m.add(new THREE.Mesh(tipHaloGeo, glow())); group.add(m); return m; });
+    p.stars = [-1, 1].map((sx) => { const m = new THREE.Mesh(tipStarGeo, stationMat); m.position.set(sx * JACKS.x * bk, base + h, 0.05); m.add(new THREE.Mesh(tipHaloGeo, glow())); group.add(m); return m; });
     p.jack = { down: false }; p.flashAt = -9;
     const gm = glow(); gm.opacity = 0.8;
-    p.guides = [-1, 1].map((sx) => stationGuide(new THREE.Vector3(sx * 0.3, base - 0.7, 0.1), new THREE.Vector3(sx * (JACKS.x - 0.02), base + h - 0.12, 0.06), gm));
+    p.guides = [-1, 1].map((sx) => stationGuide(new THREE.Vector3(sx * 0.3 * bk, base - 0.7 * bk, 0.1), new THREE.Vector3(sx * (JACKS.x - 0.02) * bk, base + h - 0.12 * bk, 0.06), gm));
     group.add(...p.guides.map((gd) => gd.group));
   }
   const { lc, tex, label } = burstLabel();
-  label.position.set(0, base - 0.3, -0.9); label.scale.setScalar(1.4); // further back, so it never blocks your view
+  label.position.set(0, base - 0.3 * bk, -0.9); label.scale.setScalar(1.4); // further back, so it never blocks your view
   group.add(label);
   scene.add(group);
   const st = {
@@ -1205,7 +1213,7 @@ function stationStep(s, xr, head) {
     if (p.axe.visible) { p.axe.position.copy(stMid); p.axe.rotation.set(0, 0, -p.side * 0.5 + stMid.x * p.side * 1.5); }
     if (p.moveAt != null) return; // the tree is moving over to the other side
     // v63 one-sided chop: through the tilted cut mark; the right angle is a CLEAN CUT.
-    const r = treeCut(p.swing, { midX: stMid.x, midY: stMid.y - s.base, gap, side: p.side, tilt: p.tilt, t: gameTime });
+    const r = treeCut(p.swing, { midX: stMid.x / bk, midY: (stMid.y - s.base) / bk, gap, side: p.side, tilt: p.tilt, t: gameTime }); // v69: body-normalised
     if (r === 'armed' && s.stage === 0) grabbed();
     else if (r === 'clean' || r === 'rough') {
       const last = s.reps + 1 >= s.need, sideDone = p.sideReps + 1 >= TREE_SIDE.cuts;
@@ -1230,7 +1238,7 @@ function stationStep(s, xr, head) {
     const dtk = Math.max(1e-3, gameTime - p.lastT);
     const vy = p.lastY == null ? 0 : (stMid.y - p.lastY) / dtk;
     p.lastY = stMid.y; p.lastT = gameTime;
-    const r = kettleSwing(p.swing, { midY: stMid.y - standing, fwd: STATION_STOP - stMid.z, gap: L.distanceTo(R), drop: standing - hy, vy, t: gameTime });
+    const r = kettleSwing(p.swing, { midY: (stMid.y - standing) / bk, fwd: (STATION_STOP - stMid.z) / bk, gap: L.distanceTo(R), drop: (standing - hy) / bk, vy: vy / bk, t: gameTime }); // v69: body-normalised
     if (s.stage === 1) { // the hammer rides in your hands, tipping forward as it comes up
       p.hammer.position.copy(stMid);
       const k = Math.min(1, Math.max(0, (stMid.y - p.home.y) / Math.max(0.2, p.bagY - p.home.y)));
@@ -1297,7 +1305,7 @@ function updateStations(dt, xr, head) {
     } else {
       g.position.set(centerX, 0, head.z - STATION_STOP); // waits just in front of you
       s.held += dt;
-      if (SMOKE) { s.smokeT += dt; if (s.smokeT > 0.7) { s.smokeT = 0; stationRep(s, g.position.clone().setY(standing - 0.2), 'NICE! '); } }
+      if (SMOKE) { s.smokeT += dt; if (s.smokeT > 0.7) { s.smokeT = 0; stationRep(s, g.position.clone().setY(standing - 0.2 * bk), 'NICE! '); } }
       else if (xr) stationStep(s, xr, head);
       if (s.round && !s.done) { // the beat: ladders faster across the round; the ring pulses, a tick sounds
         if (s.nextBeatAt === 0) s.nextBeatAt = gameTime + wallBallBeat(0);
@@ -1597,7 +1605,7 @@ function spawnCounter(head, standing) {
   counterHand = counterHand === 'right' ? 'left' : 'right';
   const x = counterHand === 'left' ? -0.14 : 0.14;
   spawnOrb(head, standing, 'guard', {
-    x, y: standing - 0.32, hand: counterHand, dist: COUNTER_DISTANCE, speed: Math.max(2.5, difficulty.orbSpeed), counter: true,
+    x, y: standing - 0.32 * bk, hand: counterHand, dist: COUNTER_DISTANCE, speed: Math.max(2.5, difficulty.orbSpeed), counter: true,
   });
 }
 
@@ -1878,7 +1886,7 @@ function spawnBag(head, standing) {
   label.position.set(0, 0.55, -1.4);   // counter floats further back so it never blocks your view
   label.scale.setScalar(2.2);
   group.add(body, cord, label);
-  const station = new THREE.Vector3(centerX, standing - 0.42, head.z - 0.5);
+  const station = new THREE.Vector3(centerX, standing - 0.42 * bk, head.z - 0.5);
   group.position.set(station.x, station.y, head.z - 10);
   scene.add(group);
   bag = {
@@ -2014,7 +2022,7 @@ function spawnHeavy(head, standing) {
   const { lc, tex, label } = burstLabel();
   label.position.set(0.62, 0.3, -0.3); label.scale.setScalar(1.3); // beside the bag, clear of the scoreboard
   group.add(body, chain, label);
-  const station = new THREE.Vector3(centerX, standing - 0.25, head.z - 0.78); // 20 cm higher in v56 so the uppercut spot is in view
+  const station = new THREE.Vector3(centerX, standing - 0.25 * bk, head.z - 0.78); // 20 cm higher in v56 so the uppercut spot is in view
   group.position.set(station.x, station.y, head.z - 10);
   scene.add(group);
   heavy = {
@@ -2234,7 +2242,7 @@ function spawnSled(head, standing) {
   coach.group.position.set(centerX + 0.95, 0, head.z - 3.0); coach.group.rotation.y = -0.9; coach.group.scale.setScalar(0.85);
   scene.add(skis, coach.group);
   const { lc, tex, label } = burstLabel();
-  label.position.set(centerX, standing - 0.55, head.z - 2.2); label.scale.setScalar(1.8); // below the scoreboard
+  label.position.set(centerX, standing - 0.55 * bk, head.z - 2.2); label.scale.setScalar(1.8); // below the scoreboard
   scene.add(label);
   sled = {
     poles, poleMat, snow, snowMat, skis, coach, lc, tex, label, age: 0, duration: 8, strokes: 0, tuckTime: 0, points: 0,
@@ -2277,7 +2285,7 @@ function updateSled(dt, xr, head, standing) {
   if (s.age >= SLED_ARRIVE) {
     if (s.tucked) s.tuckTime += dt;
     // Ready for the next rep once you're standing tall with both arms up.
-    const tall = head.y > standing - 0.08;
+    const tall = head.y > standing - 0.08 * bk;
     if (xr && tall && fists.every((f) => f.world.y > head.y - 0.35)) s.ready = true;
     if (!xr && tall) s.ready = true; // desktop: let go of C to stand, then hold C and click
     if (xr) {
@@ -2439,12 +2447,12 @@ function spawnRopes(head, standing) {
     scene.add(mesh);
     return {
       hand, mesh, mat, hist: [], pump: 0, lastY: null, sparkT: 0, crest: new THREE.Vector3(),
-      handle: new THREE.Vector3(centerX + sx * 0.22, standing - 0.72, head.z - 0.42),
+      handle: new THREE.Vector3(centerX + sx * 0.22, standing - 0.72 * bk, head.z - 0.42),
       anchor: new THREE.Vector3(centerX + sx * 0.45, 0.75, head.z - 6.5),
     };
   });
   const { lc, tex, label } = burstLabel(); // the intensity meter, below the scoreboard
-  label.position.set(centerX, standing - 0.55, head.z - 2.2); label.scale.setScalar(1.8);
+  label.position.set(centerX, standing - 0.55 * bk, head.z - 2.2); label.scale.setScalar(1.8);
   scene.add(label);
   ropes = {
     sides, age: 0, duration: 6, onTime: 0, credited: 0, points: 0, lowTime: 0, hardTime: 0, tip: '', dummy: new THREE.Object3D(),
@@ -2524,7 +2532,7 @@ function updateRopes(dt, xr, head) {
   drawRopeMeter(ropes, active ? level : 0, tier, Math.ceil(Math.max(0, ROPES_ARRIVE + ropes.duration - t)));
   ropes.label.lookAt(camera.getWorldPosition(sledTmp));
   if (active) {
-    const low = head.y < standing - 0.12 || SMOKE;
+    const low = head.y < standing - 0.12 * bk || SMOKE;
     if (bothOn) {
       ropes.onTime += dt;
       if (low) ropes.lowTime += dt;
@@ -2718,10 +2726,10 @@ function spawnSlam(head, standing, { dist = SPAWN_DISTANCE, speed = difficulty.o
   const band = new THREE.Mesh(slamBandGeo, slamMat);
   group.add(ball, band);
   const floor = new THREE.Mesh(slamFloorGeo, slamFloorMat); // where it's going: smash it into the floor
-  floor.position.y = -(standing - 0.02) + 0.02;
+  floor.position.y = -(standing - 0.02 * bk) + 0.02;
   group.add(floor);
   const arrows = [-0.32, 0, 0.32].map((x) => { const a = new THREE.Mesh(slamArrowGeo, slamMat); a.position.set(x, 0.36, 0); group.add(a); return a; });
-  group.position.set(centerX, standing - 0.02, head.z - dist);
+  group.position.set(centerX, standing - 0.02 * bk, head.z - dist);
   scene.add(group);
   slams.push({ group, arrows, speed, t: { left: null, right: null }, passZ: head.z + 0.4, announced: false, age: 0, teach: teach('slam') });
 }
@@ -4401,7 +4409,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 
 function desktopPunch(hand) {
   const st = stations.find((s) => s.arrived && !s.done);
-  if (st) { punchTimer = 0.12; punchHand = hand; stationRep(st, st.group.position.clone().setY(standing - 0.2), 'NICE! '); return; } // desktop: a click = one rep
+  if (st) { punchTimer = 0.12; punchHand = hand; stationRep(st, st.group.position.clone().setY(standing - 0.2 * bk), 'NICE! '); return; } // desktop: a click = one rep
   if (heavy && heavy.age >= HEAVY_ARRIVE) { punchTimer = 0.12; punchHand = hand; heavyHit(hand, null, 0.7, hand === heavy.targetHand); return; }
   if (sled && sled.age >= SLED_ARRIVE) { // desktop: stand (let go of C), then hold C and click = one rep
     punchTimer = 0.12; punchHand = hand;
@@ -4445,7 +4453,7 @@ function updateDesktop(dt, head) {
   }
   duckY += ((wantDuck ? 0.5 : 0) - duckY) * Math.min(1, dt * 12);
   leanX += (wantLean * 0.35 - leanX) * Math.min(1, dt * 12);
-  camera.position.set(leanX, 1.6 - duckY, 0);
+  camera.position.set(leanX, DESK_EYE - duckY, 0);
   if (keys.has('ArrowUp')) manualWorkload = Math.min(1, manualWorkload + dt * 0.3);
   if (keys.has('ArrowDown')) manualWorkload = Math.max(0, manualWorkload - dt * 0.3);
 
@@ -4616,7 +4624,8 @@ function updateShift(head, standing) {
 // ------------------------------------------------------------------ main loop
 
 const head = new THREE.Vector3();
-let standing = 1.6, lastLowAt = -99;
+let standing = 1.6, lastLowAt = -99, standingSeen = false; // v69: standingSeen = height taken from a real head reading yet
+let bk = 1; // v69: body scale (eye height / 1.6 m): every height gap and reach is multiplied by it
 let lastTime = 0;
 let finishedPlayed = false;
 
@@ -4639,10 +4648,12 @@ function frame(time) {
 
   camera.getWorldPosition(head);
   const onToes = gameTime < tiptoeUntil || stations.some((s) => s.key === 'tiptoe');
+  if (!standingSeen && head.y > 0.9) { standing = head.y; standingSeen = true; } // v69: start from YOUR height, not 1.6 m
   standing = head.y > standing && !onToes ? head.y : head.y > standing ? standing : standing - 0.01 * gdt;
   if (xr) for (const f of fists) reachUp = Math.max(reachUp, Math.min(0.7, f.world.y - head.y)); // how far above your eyes you reach
   standing = Math.min(2.1, Math.max(1.0, standing));
-  if (head.y < standing - 0.25) lastLowAt = gameTime; // for stand-tall boxes: did you actually get low?
+  bk = bodyScale(standing);
+  if (head.y < standing - 0.25 * bk) lastLowAt = gameTime; // for stand-tall boxes: did you actually get low?
   if (recenterSoon && (!xr || head.y > 0.8)) { centerX = xr ? head.x : 0; recenterSoon = false; }
 
   const tNow = now();
@@ -4775,7 +4786,9 @@ function frame(time) {
         boost: charge?.stage === 'charge' ? 1 : boost.value,
         baseWeights: spawnWeights(), enabled: { ...enabledActivities(true), ...(charge?.stage === 'charge' ? { tiptoe: false } : {}), // no light reaches mid-charge
           ...(controller.phase !== Phase.Training ? { press: false } : {}) }, // wall-ball rounds are training only (not in the warm-up)
+        variety: { recent: recentPicks, counts: pickCounts }, // v69: no runs of the same move, everything turns up
       });
+      if (!inShift && !standNext && !queuedActivity) notePick(activity);
       // A plain punch sometimes becomes a combo; like other solo moves it waits for a free lane slot.
       let pick = activity;
       // v62: punches are never random any more: a punch pick (jab or hook/uppercut) becomes a called
@@ -4935,18 +4948,18 @@ function frame(time) {
   // Layout: scoreboard ahead, heat gauge and options tab to its left, options board on the left.
   // v56 (Gio: "cleaner and further away so you can see what's coming up"): in the headset, while you
   // work out, the board is a compact strip high up and 5 m out, above the lane; the full board comes back at the end.
-  if (hudCompact()) { hud.position.set(centerX, standing + 1.0, head.z - 5.2); hud.scale.setScalar(1.45); }
-  else { hud.position.set(centerX, standing + 0.35, head.z - 3.2); hud.scale.setScalar(1); }
-  if (summaryBoard.visible) { summaryBoard.position.set(centerX, standing - 1.0, head.z - 2.5); summaryBoard.rotation.x = -0.35; }
-  if (progressBoard.visible) { progressBoard.position.set(centerX + 1.45, standing - 1.0, head.z - 2.25); progressBoard.rotation.set(-0.35, -0.55, 0); }
-  thermo.mesh.position.set(centerX - 1.65, standing + 0.3, head.z - 3.1);
-  reactor.group.position.set(centerX + 1.65, standing + 0.45, head.z - 3.1);
-  options.tab.position.set(centerX - 1.65, standing - 0.85, head.z - 3.05);
+  if (hudCompact()) { hud.position.set(centerX, standing + 1.0 * bk, head.z - 5.2); hud.scale.setScalar(1.45); }
+  else { hud.position.set(centerX, standing + 0.35 * bk, head.z - 3.2); hud.scale.setScalar(1); }
+  if (summaryBoard.visible) { summaryBoard.position.set(centerX, standing - 1.0 * bk, head.z - 2.5); summaryBoard.rotation.x = -0.35; }
+  if (progressBoard.visible) { progressBoard.position.set(centerX + 1.45, standing - 1.0 * bk, head.z - 2.25); progressBoard.rotation.set(-0.35, -0.55, 0); }
+  thermo.mesh.position.set(centerX - 1.65, standing + 0.3 * bk, head.z - 3.1);
+  reactor.group.position.set(centerX + 1.65, standing + 0.45 * bk, head.z - 3.1);
+  options.tab.position.set(centerX - 1.65, standing - 0.85 * bk, head.z - 3.05);
   if (xr) { // on your left, angled toward you
-    options.mesh.position.set(centerX - 1.05, standing - 0.15, head.z - 1.55);
+    options.mesh.position.set(centerX - 1.05, standing - 0.15 * bk, head.z - 1.55);
     options.mesh.rotation.set(0, 0.62, 0);
   } else {   // desktop: straight ahead so it fits the screen
-    options.mesh.position.set(centerX, standing - 0.1, head.z - 1.45);
+    options.mesh.position.set(centerX, standing - 0.1 * bk, head.z - 1.45);
     options.mesh.rotation.set(0, 0, 0);
   }
 

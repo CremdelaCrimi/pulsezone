@@ -3,6 +3,14 @@
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const clamp01 = (v) => clamp(v, 0, 1);
+/**
+ * v69 (Gio's wife played: "a little unoptimized for shorter people"): every height gap and reach
+ * in the game was in fixed metres, tuned on a 1.6 m eye height, so a shorter player got ropes near
+ * the floor and side targets out past her reach. Now gaps scale with body size: eye height / 1.6 m
+ * (clamped 0.8-1.15). At 1.6 m nothing changes; at 1.45 m (about 1.57 m tall) everything is 0.9x.
+ */
+export const REF_EYE = 1.6;
+export const bodyScale = (standing) => clamp((Number.isFinite(standing) && standing > 0 ? standing : REF_EYE) / REF_EYE, 0.8, 1.15);
 const lerp = (a, b, t) => a + (b - a) * t;
 const alpha = (dt, tau) => (tau <= 0 ? 1 : 1 - Math.exp(-dt / tau));
 
@@ -552,10 +560,10 @@ export function pickWallType(intensity, rng = Math.random) {
 
 /** Blocking polygon [[x, y], ...] for a wall, given the player's standing head height. */
 export function wallPolygon(type, standing) {
-  const W = 1.3, TOP = Math.max(2.4, standing + 0.6);
-  const duckY = standing - 0.22;   // head must drop ~30 cm
-  const squatY = standing - 0.32;  // a bit deeper for the side squats
-  const riseY = standing - 0.25;   // stand tall: head (radius 9 cm) clears it within ~16 cm of full height
+  const W = 1.3, TOP = Math.max(2.4, standing + 0.6 * bodyScale(standing));
+  const duckY = standing - 0.22 * bodyScale(standing);   // head must drop ~30 cm
+  const squatY = standing - 0.32 * bodyScale(standing);  // a bit deeper for the side squats
+  const riseY = standing - 0.25 * bodyScale(standing);   // stand tall: head (radius 9 cm) clears it within ~16 cm of full height
   switch (type) {
     case 'duck': return [[-W, duckY], [W, duckY], [W, TOP], [-W, TOP]];
     case 'pillar': return [[-0.22, 0], [0.22, 0], [0.22, TOP], [-0.22, TOP]];
@@ -667,7 +675,7 @@ export const ACTIVITIES = Object.freeze([
   // Full-body power moves. Bursts (speed bag, battle ropes) are short all-out efforts
   // that the challenge boost leans on when your heart rate is stuck.
   { key: 'power', label: 'Power punches', kind: 'orb', from: 0.3, base: 0.3, prior: 0.9 },
-  { key: 'pair', label: 'Squat + reach', kind: 'orb', from: 0.25, base: 0.45, prior: 1.4 },
+  { key: 'pair', label: 'Squat + reach', kind: 'orb', from: 0.25, base: 0.7, prior: 1.4 }, // v69: 0.45 -> 0.7 (Gio: wanted more)
   { key: 'guard', label: 'Guard & counter', kind: 'orb', from: 0.3, base: 0.25, prior: 0.9 },
   // Drum pads (a left-right pair) at chest height, or low for a squat: strike DOWN with the bottom of your fist.
   { key: 'hammer', label: 'Hammer fists', kind: 'orb', from: 0.15, base: 0.55, prior: 1.0 },
@@ -684,7 +692,7 @@ export const ACTIVITIES = Object.freeze([
   { key: 'bag', label: 'Speed bag', kind: 'burst', from: 0.35, base: 0.1, prior: 0.3 },     // per punch on the bag
   { key: 'ropes', label: 'Battle ropes', kind: 'burst', from: 0.45, base: 0.1, prior: 1.6 }, // per second of pumping
   { key: 'heavy', label: 'Heavy bag', kind: 'burst', from: 0.4, base: 0.1, prior: 0.9 },    // per strong punch (hooks, uppercuts)
-  { key: 'sled', label: 'Sled run', kind: 'burst', from: 0.45, base: 0.1, prior: 1.5 },     // per double-pole stroke in a tuck
+  { key: 'sled', label: 'Sled run', kind: 'burst', from: 0.4, base: 0.26, prior: 1.5 },  // v69: more often (Gio: wanted more skiing)     // per double-pole stroke in a tuck
   // Core work: bombs aimed at your head; lean, duck and shift out of the way.
   { key: 'barrage', label: 'Dodge barrage', kind: 'dodge', from: 0.3, base: 0.25, prior: 1.3 },
 ]);
@@ -697,7 +705,31 @@ export const ACTIVITY_KEYS = ACTIVITIES.map((a) => a.key);
  * - Above your zone: favour plain punches (easy on the legs) so you can come down.
  * `baseWeights` lets the developer panel override the mix.
  */
-export function chooseActivity({ intensity, status, boost = 0, gains = null, baseWeights = null, enabled = null, rng = Math.random }) {
+/**
+ * v69 variety (Gio: "the tree came up like 6 times", "skiing or squats to punch ups weren't coming
+ * very often - I need more randomness"). On top of every other weight:
+ *  - just done: the last pick is cut to 10% (big moves - stations, bursts, dodges, walls - 5%),
+ *    the one before to 35%, the one before that to 65%;
+ *  - done a lot this workout: big moves fall by 0.55x for each time already sent (the 3rd tree is
+ *    0.3x, the 5th under 0.1x), smaller ones by 0.9x;
+ *  - not done yet this workout: 1.6x, so everything you switched on turns up.
+ * Plain punches (jab) are exempt: they are the filler between the moves.
+ */
+export const VARIETY = Object.freeze({ recent: [0.1, 0.35, 0.65], recentBig: [0.05, 0.35, 0.65], bigFade: 0.55, smallFade: 0.9, fresh: 1.6 });
+const BIG_KINDS = new Set(['station', 'burst', 'dodge', 'wall']);
+export function varietyFactor(key, { recent = [], counts = {} } = {}) {
+  if (key === 'jab') return 1;
+  const a = ACTIVITIES.find((x) => x.key === key);
+  const big = !!a && BIG_KINDS.has(a.kind);
+  let f = 1;
+  const at = recent.indexOf(key);
+  if (at >= 0 && at < 3) f *= (big ? VARIETY.recentBig : VARIETY.recent)[at];
+  const n = counts[key] || 0;
+  f *= n === 0 ? VARIETY.fresh : (big ? VARIETY.bigFade : VARIETY.smallFade) ** n;
+  return f;
+}
+
+export function chooseActivity({ intensity, status, boost = 0, gains = null, baseWeights = null, enabled = null, rng = Math.random, variety = null }) {
   const weights = ACTIVITIES.map((a) => {
     if (enabled && enabled[a.key] === false) return 0; // turned off in options
     let unlock = clamp01((intensity - a.from) / 0.1 + (a.from === 0 ? 1 : 0));
@@ -718,6 +750,7 @@ export function chooseActivity({ intensity, status, boost = 0, gains = null, bas
     } else if (a.kind === 'burst') {
       w *= 0.5; // in the zone: an occasional burst for variety
     }
+    if (variety) w *= varietyFactor(a.key, variety); // v69
     return w;
   });
   let total = weights.reduce((s, w) => s + w, 0);
@@ -808,12 +841,12 @@ export function pickPose(intensity, rng = Math.random) {
  * y height). It dips low enough to need a squat and swings side to side.
  */
 export function tracePath(standing, rng = Math.random, points = 5) {
-  const out = [];
+  const out = [], k = bodyScale(standing); // v69: the whole path scales with you
   let x = (rng() - 0.5) * 0.3;
   for (let i = 0; i < points; i++) {
     x = clamp(x + (rng() < 0.5 ? -1 : 1) * (0.25 + rng() * 0.3), -0.5, 0.5);
-    const y = clamp(standing - 0.35 + (rng() - 0.6) * 0.75, standing - 0.95, standing - 0.05);
-    out.push([x, y]);
+    const y = standing - k * clamp(0.35 - (rng() - 0.6) * 0.75, 0.05, 0.95);
+    out.push([x * k, y]);
   }
   return out;
 }
@@ -827,9 +860,10 @@ export function sweepPath(standing, rng = Math.random, points = 6) {
   const out = [];
   let side = rng() < 0.5 ? -1 : 1;
   for (let i = 0; i < points; i++) {
+    const k = bodyScale(standing); // v69
     const x = i === 0 ? side * 0.15 : side * (0.35 + rng() * 0.25);
-    const y = i % 2 ? standing - 0.6 - rng() * 0.25 : standing - 0.25 - rng() * 0.15;
-    out.push([x, y]);
+    const y = standing - k * (i % 2 ? 0.6 + rng() * 0.25 : 0.25 + rng() * 0.15);
+    out.push([x * k, y]);
     side = -side;
   }
   return out;
@@ -978,7 +1012,7 @@ export function comboGap(tempo, intensity = 0) {
  * the eyes: still a clear half squat (the punch line is ~0.34 below the eyes), never near the floor.
  */
 export const LOW_PUNCH = Object.freeze({ drop: 0.75, jitter: 0.1, floor: 0.72 });
-export const lowPunchY = (standing, u = 0.5) => Math.max(LOW_PUNCH.floor, standing - LOW_PUNCH.drop + LOW_PUNCH.jitter * u);
+export const lowPunchY = (standing, u = 0.5) => { const k = bodyScale(standing); return Math.max(LOW_PUNCH.floor * k, standing - (LOW_PUNCH.drop - LOW_PUNCH.jitter * u) * k); };
 export const PUNCH_ZONE = Object.freeze({ drop: 0.215, step: 0.02, upper: 0.05 });
 /** Centre-line height for standard punches, from standing eye height (metres). */
 export const punchCentre = (standing) => standing - PUNCH_ZONE.drop * standing;
@@ -1062,7 +1096,7 @@ export const HEAVY_TARGETS = Object.freeze([
 export const heavyPoints = (power, onTarget) => Math.round((4 + 8 * clamp01(power)) * (onTarget ? 2 : 1));
 
 /** Sled run: you're "tucked" when your head is at least 15 cm below your standing height. */
-export const sledTucked = (headY, standing) => headY < standing - 0.15;
+export const sledTucked = (headY, standing) => headY < standing - 0.15 * bodyScale(standing);
 
 // ---------------------------------------------------------------- whole-body stations
 
@@ -1114,12 +1148,13 @@ export const kneeGrab = (L, R, bar) => nearBar(L, bar) && nearBar(R, bar);
  */
 export const kneePulled = (L, R, headY, standing) => {
   const high = Math.max(L.y, R.y);
-  return high < headY - 0.35 && (headY < standing - 0.03 || high < headY - 0.55);
+  const k = bodyScale(standing);
+  return high < headY - 0.35 * k && (headY < standing - 0.03 * k || high < headY - 0.55 * k);
 };
 /** Ceiling press, part 1: you're in a squat (head 25 cm+ below standing). */
-export const pressLoaded = (headY, standing) => headY < standing - 0.25;
+export const pressLoaded = (headY, standing) => headY < standing - 0.25 * bodyScale(standing);
 /** Part 2: standing tall again with both fists pushed up above your head. */
-export const pressDone = (L, R, headY, standing) => headY > standing - 0.1 && L.y > headY + 0.12 && R.y > headY + 0.12;
+export const pressDone = (L, R, headY, standing) => headY > standing - 0.1 * bodyScale(standing) && L.y > headY + 0.12 && R.y > headY + 0.12;
 /** Woodchopper: both hands on the high orb to start, both down at the opposite hip to finish. */
 export const chopGrab = (L, R, orb) => dist3(L, orb) < 0.26 && dist3(R, orb) < 0.26;
 export const chopDone = (L, R, hip) => dist3(L, hip) < 0.3 && dist3(R, hip) < 0.3;
@@ -1202,10 +1237,11 @@ export const jackBeat = (intensity) => lerp(JACKS.slowBeat, JACKS.fastBeat, clam
  * 'jack' / 'toes' (heels up too) when both reach their stars after being down, otherwise null.
  */
 export function armJack(state, { L, R, starL, starR, headY, base }) {
-  if (L.y < base - JACKS.down && R.y < base - JACKS.down) { if (!state.down) { state.down = true; return 'down'; } return null; }
+  const k = bodyScale(base);
+  if (L.y < base - JACKS.down * k && R.y < base - JACKS.down * k) { if (!state.down) { state.down = true; return 'down'; } return null; }
   if (state.down && dist3(L, starL) < JACKS.radius && dist3(R, starR) < JACKS.radius) {
     state.down = false;
-    return headY >= base + JACKS.toes ? 'toes' : 'jack';
+    return headY >= base + JACKS.toes * k ? 'toes' : 'jack';
   }
   return null;
 }
@@ -1228,12 +1264,13 @@ export const twistBeat = (intensity) => lerp(TWIST.slowBeat, TWIST.fastBeat, cla
  * the hands come apart, otherwise null.
  */
 export function coreTwist(state, { L, R, headY, base, side }) {
+  const k = bodyScale(base);
   const gap = Math.hypot(L.x - R.x, L.y - R.y);
-  const midX = (L.x + R.x) / 2, midY = (L.y + R.y) / 2 - base;
+  const midX = (L.x + R.x) / 2, midY = ((L.y + R.y) / 2 - base) / k;
   const held = gap <= TWIST.together && midY <= TWIST.top && midY >= TWIST.bottom;
   if (!held) { if (state.held) { state.held = false; return 'loose'; } return null; }
   state.held = true;
-  if (midX * side >= TWIST.gateX) return headY <= base - TWIST.tuck ? 'tucked' : 'twist';
+  if (midX * side >= TWIST.gateX * k) return headY <= base - TWIST.tuck * k ? 'tucked' : 'twist';
   return null;
 }
 
@@ -1303,7 +1340,7 @@ export const STANCE = Object.freeze({ first: 90, every: 75, settle: 2.5 });
 
 /** Tiptoe reach: a hand on the star while your head is 3 cm+ above your usual standing height. */
 export const TIPTOE_RADIUS = 0.22; // was 0.17: the star is bigger now and has an arrow up to it
-export const tiptoeReached = (fist, star, headY, base) => dist3(fist, star) < TIPTOE_RADIUS && headY >= base + 0.03;
+export const tiptoeReached = (fist, star, headY, base) => dist3(fist, star) < TIPTOE_RADIUS && headY >= base + 0.03 * bodyScale(base);
 /** How high (above your eyes) to put the tiptoe stars, from how far up you've been seen to reach. */
 export const tiptoeHeight = (reachUp) => Math.min(0.65, Math.max(0.4, reachUp + 0.05));
 

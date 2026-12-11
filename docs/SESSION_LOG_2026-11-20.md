@@ -198,3 +198,22 @@ Gio: "do you want to make the background more fun?" New `js/ambience.js`, same r
 - Test hooks: `pz.world('snow')`, `pz.cheer(4)`.
 Checks: 9 suites pass, emulator shows snow / lanterns / fireflies / fireworks, no console errors.
 Headset frame rate not measured yet (the particle update is ~480 points of CPU work a frame).
+
+## v69 (2026-12-11): fits shorter players, more variety
+
+From Gio's wife's first session: "a little unoptimized for shorter people" and "more randomness -
+skiing and squats-to-punch-ups weren't coming often; the tree came up like 6 times".
+- **Body scale** (`bodyScale` = eye height / 1.6 m, clamped 0.8-1.15): every fixed height gap
+  and side reach (ropes, two-hand rope, low orbs, hammer pads, walls, stations' targets and their
+  detection, orb side spread) is multiplied by it, in core.js and game.js. 1.6 m is unchanged;
+  1.45 m eyes get 0.9x (emulator `?eye=1.45`: twist gates 33.5 cm out not 37, jack stars 31 not 34,
+  squat orb 0.85 m). Chop and hammer-swing detection get body-normalised hand positions.
+- **Height from the first reading**: standing height used to start at 1.6 m and sink 1 cm/s, so a
+  shorter player's first ~15 s of targets were placed for someone taller. Now it starts from the
+  first real head reading (and re-measures when the headset session starts).
+- **Variety** (`varietyFactor`): the last move is cut to 10% (big moves 5%), the two before to
+  35% / 65%; big moves fade 0.55x per repeat in a workout, small 0.9x; moves not yet seen get
+  1.6x. Plain punches exempt. Simulated 45-pick workouts on a tree day with a tree spotlight:
+  trees 5.7 avg (worst 12) -> 2.9 (worst 5); distinct moves 17 -> 21; no same-move runs over 2.
+  Also more squat-then-punch (base 0.45 -> 0.7) and skiing (0.1 -> 0.26, from intensity 0.4).
+Checks: 9 suites pass (old height tests updated to the scaled rule), emulator at 1.45 m clean.

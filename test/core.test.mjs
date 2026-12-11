@@ -4,7 +4,7 @@ import {
   SimulatedHeart, SimulatedPlayer, RemoteHeartSource, ZoneController, Phase, Zone,
   evaluateDifficulty, parseHeartRateMeasurement, wallPolygon, wallHitsHead, pickWallType, planOrb, swingMatches, heatLook,
   ACTIVITY_KEYS, chooseActivity, wallTypeFor, ChallengeBoost, boostDifficulty, HeartRateAttribution, musicTempo, mulberry32,
-  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, paceMusic, lowPunchY, LOW_PUNCH, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
+  wallDepth, tracePath, traceSeconds, tracePoints, heartTrend, streakMilestone, summarizeWorkout, updateBests, fistSlams, slamTogether, SLAM_GAP, SHIFT, shiftWanted, shiftOffsetAt, availableCombos, comboGap, comboPad, punchY, punchCentre, HARD, punchStats, heavyChain, HEAVY_CHAIN, paceLookAt, PACE_SKY_LEAD, coreTwist, twistBeat, TWIST, STATIONS as ST65, paceMusic, lowPunchY, LOW_PUNCH, bodyScale, varietyFactor, chooseActivity as choose69, ACTIVITIES as ACTS69, comboChance, comboPlan, COMBOS, profileOffset, songTone, breathAt, spotlightDue, pickSpotlight, sensorLooksFlat, breakdownDue, barrageShape, barragePlan, bombHits, heavyPoints, sledTucked, sweepPath, sweepSeconds, SWEEP_HALF_GAP, onRope, TRACE_RADIUS, LOW_WALLS, wallTypeFor as wallFor, minPunchTravel, powerPunchSpeed, punchPower, bagPoints, lanePlan, laneFree,
   GUARD_ZONES, GUARD_SEQ_GAP, guardZonesFor, guardCovers, kcalPerMinute,
   ropeTier, ROPE_TIER_MULT, ROPE_PUMP_SPEED, ROPE_HARD, ROPE_MAX,
   STATIONS, STATION_STOP, chopSwing, TREE_CHOP, SLALOM, slalomCount, barrageVolleys, BOMB_VOLLEY, kneeGrab, kneePulled, pressLoaded, pressDone, chopGrab, chopDone, tiptoeReached, tiptoeHeight,
@@ -240,7 +240,8 @@ console.log('\n== Adaptive challenge: activity mix, stuck boost, learning, music
   check(wallTypeFor('lateral', Math.random, { lean: false, pillar: false }) === null, 'no side-step shapes allowed -> no wall');
   check(Math.abs(wallDepth('duck', 2) - 2.4) < 1e-9 && wallDepth('pillar', 0.5) === 0.4, 'duck box length = 1.2 s of travel (with a minimum)');
   const tp = tracePath(1.7, mulberry32(4));
-  check(tp.length === 5 && tp.every(([x, y]) => Math.abs(x) <= 0.5 && y >= 1.7 - 0.95 && y <= 1.7 - 0.05) && Math.min(...tp.map((p) => p[1])) < 1.45,
+  const k17 = 1.7 / 1.6;
+  check(tp.length === 5 && tp.every(([x, y]) => Math.abs(x) <= 0.5 * k17 + 1e-9 && y >= 1.7 - 0.95 * k17 - 1e-9 && y <= 1.7 - 0.05 * k17 + 1e-9) && Math.min(...tp.map((p) => p[1])) < 1.45,
     'trace path stays within reach and dips low');
   check(traceSeconds(0) > traceSeconds(1) && tracePoints(1) === 50 && tracePoints(0.5) < 25, 'traces get quicker when hard; accuracy drives points');
 
@@ -301,8 +302,28 @@ console.log('\n== Adaptive challenge: activity mix, stuck boost, learning, music
       && tooShort.records.length === 0 && tooShort.bests.pct === 80 && tooShort.bests.workouts === 3 && tooShort.bests.totalZoneSeconds === 360,
       'personal bests: first workout sets the bar, only real improvements count, short workouts set no records');
     const noPpm = updateBests(second.bests, { ...sum, pct: 10, bestPpm: 60 }), morePpm = updateBests(noPpm.bests, { ...sum, pct: 10, bestPpm: 72 });
-    check([1.45, 1.6, 1.8].every((st) => { const lo = lowPunchY(st, 0), hi = lowPunchY(st, 1), c = punchCentre(st); return lo >= 0.72 && hi < c - 0.2 && lo > st - 0.8; }),
-      'v66: squat punches at waist height - at least 72 cm up, still well under the punch line');
+    check([1.45, 1.6, 1.8].every((st) => { const k = bodyScale(st), lo = lowPunchY(st, 0), hi = lowPunchY(st, 1), c = punchCentre(st); return lo >= 0.72 * k - 1e-9 && hi < c - 0.2 * k && lo > st - 0.8 * k; }),
+      'v66: squat punches at waist height - at least 72 cm up (scaled to you), still well under the punch line');
+    {
+      const short = tracePath(1.4, mulberry32(9)), tall = tracePath(1.8, mulberry32(9));
+      check(bodyScale(1.6) === 1 && Math.abs(bodyScale(1.44) - 0.9) < 1e-9 && bodyScale(1.0) === 0.8 && bodyScale(2.2) === 1.15 && bodyScale(NaN) === 1
+        && Math.abs(lowPunchY(1.6) - (1.6 - 0.7)) < 1e-9 && Math.abs((1.44 - lowPunchY(1.44)) - 0.9 * (1.6 - lowPunchY(1.6))) < 1e-9
+        && short.every(([x, y], i) => Math.abs(1.4 - y) < Math.abs(1.8 - tall[i][1]) + 1e-9 && Math.abs(x) <= Math.abs(tall[i][0]) + 1e-9),
+        'v69: gaps scale with body size - 1.6 m unchanged, a 1.44 m eye height gets 0.9x drops and reach');
+    }
+    {
+      check(varietyFactor('jab', { recent: ['jab'], counts: { jab: 9 } }) === 1 && varietyFactor('chop', {}) === 1.6
+        && varietyFactor('chop', { recent: ['chop'], counts: { chop: 1 } }) < 0.03 && varietyFactor('pair', { recent: ['pair'], counts: { pair: 1 } }) > 0.08,
+        'v69 variety: punches exempt, an unseen move is favoured, a big move right after itself almost never repeats');
+      const bw = Object.fromEntries(ACTS69.map((x) => [x.key, x.base])); bw.chop *= 4; // tree day + tree spotlight
+      let worst = 0, total = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const rng = mulberry32(seed), recent = [], counts = {};
+        for (let i = 0; i < 45; i++) { const k = choose69({ intensity: 0.7, status: 'InZone', baseWeights: bw, rng, variety: { recent, counts } }); recent.unshift(k); recent.length = Math.min(3, recent.length); counts[k] = (counts[k] || 0) + 1; }
+        worst = Math.max(worst, counts.chop || 0); total += counts.chop || 0;
+      }
+      check(worst <= 6 && total / 60 < 3.5, `v69 variety: even on a tree day with a tree spotlight, trees average ${(total / 60).toFixed(1)} (worst ${worst}) in 45 picks - was 5.7 (worst 12)`);
+    }
     check(noPpm.records.length === 0 && noPpm.bests.bestPpm === 60 && morePpm.records.join() === 'bestPpm' && morePpm.bests.bestPpm === 72,
       'v66: best punch minute is a personal best; the first workout that has one only sets the bar');
   }
